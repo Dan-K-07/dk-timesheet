@@ -121,7 +121,14 @@ function clientStatement(clientId, from, to) {
     if (i.clientId !== clientId || (i.status !== "sent" && i.status !== "paid")) return;
     var gross = docTotals(i).gross;
     all.push({ date: i.date || "", ref: i.number, detail: invoiceTitle(i), due: i.due || "", charge: gross, paid: 0, inv: i, order: 0 });
-    if (i.status === "paid") all.push({ date: i.paidDate || i.date || "", ref: i.number, detail: "Payment", due: "", charge: 0, paid: gross, inv: i, order: 1 });
+    if (i.status === "paid") {
+      // Paid before the invoice date (paid early): list the payment straight
+      // after its invoice, on the invoice date, so the two always sit together
+      // and the invoice never looks unpaid (in any date range).
+      var paidOn = i.paidDate || i.date || "", early = !!(i.date && paidOn && paidOn < i.date);
+      all.push({ date: early ? i.date : paidOn, ref: i.number, detail: early ? "Payment (paid early " + fmtDate(paidOn).replace(/ \d{4}$/, "") + ")" : "Payment",
+        due: "", charge: 0, paid: gross, inv: i, order: 1, paidOn: paidOn });
+    }
   });
   all.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order || String(a.ref).localeCompare(String(b.ref)); });
   var opening = 0, rows = [], charged = 0, paid = 0;
