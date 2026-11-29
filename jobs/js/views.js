@@ -224,6 +224,8 @@ function statusTag(s) {
   return '<span class="tag ' + cls + '">' + escapeHtml(s || "Potential") + '</span>';
 }
 function docStatusTag(d) {
+  if (d.kind === "credit") return '<span class="tag ' + (d.status === "issued" ? "ds-credit" : "ds-" + d.status) + '">' + escapeHtml(invoiceStatusText(d)) + '</span>';
+  if (isCredited(d)) return '<span class="tag ds-credit">Credited</span>';
   if (d.kind === "quote") {
     var q = { draft: "Draft", sent: "Sent", accepted: "Accepted", declined: "Declined", void: "Void" }[d.status] || d.status;
     return '<span class="tag ds-' + d.status + '">' + q + '</span>';
@@ -377,8 +379,8 @@ function renderHome() {
   var incLast = sumInvoices(incomeInRange({ from: taxYearStart(y - 1), to: lastSame }));
   var diffPct = incLast > 0 ? Math.round((incNow - incLast) / incLast * 100) : null;
 
-  var unpaid = liveInvoices().filter(function (i) { return i.status === "sent"; });
-  var unpaidTotal = sumInvoices(unpaid), overdue = unpaid.filter(isOverdue);
+  var unpaid = liveInvoices().filter(function (i) { return invoiceOwed(i) > 0; });
+  var unpaidTotal = round2(unpaid.reduce(function (s, i) { return s + invoiceOwed(i) * docTotals(i).net / (docTotals(i).gross || 1); }, 0)), overdue = unpaid.filter(isOverdue);
 
   var rep = buildReport(y, "all");
   var pipeline = d.jobs.filter(function (j) { return ["Pencilled", "Confirmed"].indexOf(j.status) !== -1; })
@@ -428,7 +430,8 @@ function stat(label, value, sub, cls) {
   return '<div class="card stat-card' + (cls ? " " + cls : "") + '"><div class="stat-label">' + escapeHtml(label) + '</div><div class="stat-value">' + value + '</div>' +
     (sub ? '<div class="stat-sub">' + escapeHtml(sub) + '</div>' : "") + '</div>';
 }
-function sumInvoices(list) { return round2(list.reduce(function (s, i) { return s + docTotals(i).net; }, 0)); }
+// Net income from a list of invoices and credit notes (credit notes take away).
+function sumInvoices(list) { return round2(list.reduce(function (s, i) { return s + docSign(i) * docTotals(i).net; }, 0)); }
 function renderMonthBars(y) {
   var months = [];
   for (var k = 0; k < 12; k++) {

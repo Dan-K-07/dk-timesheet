@@ -110,15 +110,17 @@ function pdfFinish(k, name) {
 }
 
 function buildDocPdf(d) {
-  var s = state.data.settings, isInv = d.kind === "invoice", t = docTotals(d);
+  var s = state.data.settings, isInv = d.kind === "invoice", isCr = d.kind === "credit", t = docTotals(d);
+  var against = isCr ? byId(state.data.invoices, d.invoiceId) : null;
   var k = pdfKit(), pdf = k.pdf, H = k.H, M = k.M, R = k.R, CW = k.CW, TOP2 = k.TOP2, BOTTOM = k.BOTTOM;
   var font = k.font, lines = k.lines, rbox = k.rbox, heading = k.heading;
   function newPage() { pdf.addPage(); y = TOP2; return y; }
 
   /* ---- Top: logo, From details (left) and INVOICE with dates (right) ---- */
-  var meta = [[isInv ? "Invoice Date" : "Quote Date", fmtDate(d.date)], [isInv ? "Due Date" : "Valid Until", fmtDate(d.due)]];
+  var meta = isCr ? [["Credit Note Date", fmtDate(d.date)]].concat(against ? [["Against Invoice", against.number]] : [])
+    : [[isInv ? "Invoice Date" : "Quote Date", fmtDate(d.date)], [isInv ? "Due Date" : "Valid Until", fmtDate(d.due)]];
   if (d.client.supplierRef) meta.push(["Supplier Ref", d.client.supplierRef]);
-  var y = pdfLetterhead(k, isInv ? "INVOICE" : "QUOTE", d.number, meta);
+  var y = pdfLetterhead(k, isCr ? "CREDIT NOTE" : isInv ? "INVOICE" : "QUOTE", d.number, meta);
 
   /* ---- Bill To / Job Details boxes ---- */
   var gap = 6, hasJob = !!(d.title || d.venue || d.jobDates || d.po);
@@ -133,7 +135,7 @@ function buildDocPdf(d) {
     });
     return out;
   }
-  var bill = rows([[isInv ? "Bill To" : "Prepared For", 8.5, "bold", PDF_INK, 7], [d.client.name, 12, "bold", PDF_INK, 4.5],
+  var bill = rows([[isCr ? "Credit To" : isInv ? "Bill To" : "Prepared For", 8.5, "bold", PDF_INK, 7], [d.client.name, 12, "bold", PDF_INK, 4.5],
     [d.client.email, 8.5, "bold", PDF_DIM, 6]].concat(String(d.client.address || "").split("\n").map(function (a) { return [a.trim(), 9, "normal", PDF_INK, 4.4]; }))
     .concat(d.client.contact ? [["Attn: " + d.client.contact, 9, "normal", PDF_DIM, 4.4]] : []));
   var job = hasJob ? rows([["Job Details", 8.5, "bold", PDF_INK, 7], [d.title, 9.5, "bold", PDF_INK, 4.8], [d.venue, 8, "bold", PDF_DIM, 6],
@@ -196,12 +198,17 @@ function buildDocPdf(d) {
   if (d.vatRate) totalRow("VAT @ " + num(d.vatRate) + "%", pdfMoney(t.vat));
   pdf.setDrawColor.apply(pdf, PDF_INK); pdf.setLineWidth(0.5); pdf.line(tl, y + 1, R, y + 1);
   y += 11;
-  font(9.5, "bold"); pdf.text(isInv ? "Total Payable" : "Quote Total", tl, y - 1);
+  font(9.5, "bold"); pdf.text(isCr ? "Total Credit" : isInv ? "Total Payable" : "Quote Total", tl, y - 1);
   font(22, "bold", PDF_ACCENT); pdf.text(pdfMoney(t.gross), R, y + 2, { align: "right" });
   y += 12;
 
-  /* ---- Payment Details ---- */
-  if ((isInv || s.showBankOnQuotes) && (s.accountNumber || s.sortCode)) y = pdfPaymentBox(k, y, d.number, newPage);
+  /* ---- Payment Details (a credit note says what happens to the money instead) ---- */
+  if (isCr) {
+    if (d.status === "issued") {
+      if (y + 16 > BOTTOM) newPage();
+      rbox(M, y, CW, 14, true); heading(creditSettleText(d), M + 5, y + 8.6, 9.5); y += 22;
+    }
+  } else if ((isInv || s.showBankOnQuotes) && (s.accountNumber || s.sortCode)) y = pdfPaymentBox(k, y, d.number, newPage);
 
   /* ---- Terms: shaded box that carries on to the next page if needed ---- */
   var terms = String(d.terms || "").replace(/\{days\}/g, String(d.termsDays || s.paymentTerms)).trim();
@@ -391,7 +398,7 @@ function downloadStatementPdf(c, range) {
 // Every unpaid (sent, not yet paid) invoice for a client: one PDF on its
 // own, or several in a zip.
 function unpaidInvoices(clientId) {
-  return liveInvoices().filter(function (i) { return i.clientId === clientId && i.status === "sent"; })
+  return liveInvoices().filter(function (i) { return i.clientId === clientId && invoiceOwed(i) > 0; })
     .sort(function (a, b) { return (a.date || "") < (b.date || "") ? -1 : 1; });
 }
 async function downloadUnpaidInvoices(c) {

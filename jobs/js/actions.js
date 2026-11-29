@@ -112,6 +112,7 @@ function releaseDocSources(d) {
 /* ---------- Email an invoice ---------- */
 function emailDoc(d) {
   var s = state.data.settings, t = docTotals(d), isInv = d.kind === "invoice";
+  if (d.kind === "credit") return emailCredit(d);
   var subject = (isInv ? "Invoice " : "Quote ") + d.number + (d.title ? " – " + d.title : "") + (s.businessName ? " – " + s.businessName : "");
   var body = "Hi" + (d.client.contact ? " " + d.client.contact.split(" ")[0] : "") + ",\n\n" +
     (isInv ? "Please find attached invoice " + d.number : "Please find attached my quote " + d.number) +
@@ -127,11 +128,23 @@ function emailDoc(d) {
   toast("PDF saved to your Downloads — attach " + docFileName(d) + " to the email.");
   setTimeout(function () { openMailto(mailto); }, 500);
 }
+function emailCredit(d) {
+  var s = state.data.settings, inv = byId(state.data.invoices, d.invoiceId);
+  var subject = "Credit note " + d.number + (inv ? " for invoice " + inv.number : "") + (s.businessName ? " \u2013 " + s.businessName : "");
+  var body = "Hi" + (d.client.contact ? " " + d.client.contact.split(" ")[0] : "") + ",\n\n" +
+    "Please find attached credit note " + d.number + (inv ? " against invoice " + inv.number : "") + (d.title ? " (" + d.title + ")" : "") + ".\n\n" +
+    "Credit: " + money(docTotals(d).gross) + "\n" + (d.summary ? "Reason: " + d.summary + "\n" : "") + (d.status === "issued" ? creditSettleText(d) + "\n" : "") +
+    "\nThanks,\n" + (s.yourName || s.businessName || "");
+  var mailto = "mailto:" + encodeURIComponent(d.client.email || "") + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  if (!downloadDocPdf(d)) { openMailto(mailto); return; }
+  toast("PDF saved to your Downloads \u2014 attach " + docFileName(d) + " to the email.");
+  setTimeout(function () { openMailto(mailto); }, 500);
+}
 function openMailto(url) { location.href = url; }
 function saveBeforePdf() { if (dataChanged()) { save(); render(); } }
 function printDoc(d) {
   var old = document.title;
-  document.title = (d.kind === "invoice" ? "Invoice " : "Quote ") + d.number + (d.client.name ? " - " + d.client.name : "");
+  document.title = (d.kind === "invoice" ? "Invoice " : d.kind === "credit" ? "Credit note " : "Quote ") + d.number + (d.client.name ? " - " + d.client.name : "");
   window.print();
   setTimeout(function () { document.title = old; }, 500);
 }
@@ -368,7 +381,7 @@ function exportMileage(y, r) {
 function exportIncome(r, y) {
   var list = incomeInRange(r).sort(function (a, b) { return (incomeDate(a) || "") < (incomeDate(b) || "") ? -1 : 1; });
   downloadCsv("income-" + taxYearLabel(y).replace("/", "-") + ".csv", ["Invoice", "Invoice date", "Paid date", "Client", "Job", "Net", "VAT", "Total"],
-    list.map(function (i) { var t = docTotals(i); return [i.number, i.date, i.paidDate || "", i.client.name, i.title, t.net.toFixed(2), t.vat.toFixed(2), t.gross.toFixed(2)]; }));
+    list.map(function (i) { var t = docTotals(i), sg = docSign(i); return [i.number, i.date, i.kind === "credit" ? incomeDate(i) || "" : i.paidDate || "", i.client.name, i.kind === "credit" ? "Credit note (" + ((byId(state.data.invoices, i.invoiceId) || {}).number || "") + ")" + (i.title ? " - " + i.title : "") : i.title, (sg * t.net).toFixed(2), (sg * t.vat).toFixed(2), (sg * t.gross).toFixed(2)]; }));
 }
 function exportSummary(y, q) {
   var rep = buildReport(y, q);
@@ -632,13 +645,80 @@ var ACTIONS = {
         { label: "Mark as paid", cls: "modal-primary", run: function () {
           var iso = parseUkDate(document.getElementById("paidDate").value);
           if (!iso) { toast("Enter the date as DD/MM/YYYY, e.g. " + ukDate(todayIso()) + "."); document.getElementById("paidDate").focus(); return false; }
-          d.status = "paid"; d.paidDate = iso; docJobs(d).forEach(refreshJobStatus); save(); render(); toast("Marked as paid on " + fmtDate(iso) + ".");
+          // Record what was actually paid: the total less any credit taken off it.
+          var due = invoiceOwed(d);
+          d.status = "paid"; d.paidDate = iso; d.paidAmount = due; docJobs(d).forEach(refreshJobStatus); save(); render(); toast("Marked as paid on " + fmtDate(iso) + (due !== docTotals(d).gross ? " (" + money(due) + " after credit)" : "") + ".");
         } },
         { label: "Cancel", cls: "modal-neutral" }
       ]
     });
   },
-  "doc-unpaid": function (id) { var d = byId(state.data.invoices, id); d.status = "sent"; delete d.paidDate; docJobs(d).forEach(refreshJobStatus); save(); render(); },
+  "doc-unpaid": function (id) { var d = byId(state.data.invoices, id); d.status = "sent"; delete d.paidDate; delete d.paidAmount; docJobs(d).forEach(refreshJobStatus); save(); render(); },
+  // Credit note: a draft copy of the invoice's lines, trimmed to what's being credited.
+  "doc-credit": function (id) {
+    var inv = byId(state.data.invoices, id);
+    if (!inv || creditableLeft(inv) <= 0) { toast("This invoice has already been credited in full."); return; }
+    var c = {
+      id: uid("v"), kind: "credit", number: nextDocNumber("credit"), status: "draft", invoiceId: inv.id,
+      clientId: inv.clientId, client: JSON.parse(JSON.stringify(inv.client || {})),
+      title: inv.title || "", venue: inv.venue || "", jobDates: inv.jobDates || "", jobId: inv.jobId || "",
+      date: todayIso(), summary: "", terms: "", vatRate: num(inv.vatRate), settle: "balance",
+      items: (inv.items || []).map(function (it) { return { id: uid("i"), desc: it.desc, qty: num(it.qty), price: num(it.price) }; })
+    };
+    state.data.invoices.push(c); save(); go("doc", c.id);
+  },
+  "credit-issue": function (id) {
+    var c = byId(state.data.invoices, id), inv = byId(state.data.invoices, c.invoiceId), t = docTotals(c);
+    if (!inv) { toast("The invoice this credits can't be found."); return; }
+    if (t.gross <= 0) { toast("Add what you're crediting first - the total is " + money(t.gross) + "."); return; }
+    var left = creditableLeft(inv, c);
+    if (t.gross > left + 0.005) { toast("That's more than can be credited on " + inv.number + " (" + money(left) + " left)."); return; }
+    var paid = inv.status === "paid";
+    showModal({
+      icon: "pound", title: "Issue " + c.number + " for " + money(t.gross), text: "What happens to the money?",
+      body: '<div class="modal-form credit-settle">' +
+        '<label class="settle-opt"><input type="radio" name="settle" value="balance" checked> <span><b>Take it off their balance</b><span class="lr-sub">' +
+          (paid ? "They're left in credit, to use against a future invoice." : "They only need to pay " + money(Math.max(0, invoiceOwed(inv) - t.gross)) + " on " + escapeHtml(inv.number) + ".") + '</span></span></label>' +
+        '<label class="settle-opt' + (paid ? "" : " disabled") + '"><input type="radio" name="settle" value="refund"' + (paid ? "" : " disabled") + '> <span><b>Refund it to them</b><span class="lr-sub">' +
+          (paid ? "You pay the money back." : "Only for invoices that have been paid.") + '</span></span></label>' +
+        '<div class="field" id="refundWrap" hidden><label>Date refunded (DD/MM/YYYY) \u2014 leave blank if not refunded yet</label><input class="field-input" id="refundDate" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY"></div>' +
+      '</div>',
+      buttons: [
+        { label: "Issue credit note", cls: "modal-primary", run: function () {
+          var how = (document.querySelector('input[name="settle"]:checked') || {}).value || "balance", when = "";
+          if (how === "refund") {
+            var txt = document.getElementById("refundDate").value.trim();
+            if (txt) { when = parseUkDate(txt); if (!when) { toast("Enter the date as DD/MM/YYYY, e.g. " + ukDate(todayIso()) + "."); return false; } }
+          }
+          c.status = "issued"; c.settle = how; c.issuedDate = todayIso();
+          if (how === "refund" && when) c.refundDate = when; else delete c.refundDate;
+          docJobs(inv).forEach(refreshJobStatus);
+          save(); render();
+          toast(c.number + " issued" + (how === "refund" ? (when ? " - refunded " + fmtDate(when) : " - mark it refunded once you've paid it back") : " - taken off " + inv.number) + ".");
+        } },
+        { label: "Cancel", cls: "modal-neutral" }
+      ]
+    });
+    document.querySelectorAll('input[name="settle"]').forEach(function (r) {
+      r.addEventListener("change", function () { document.getElementById("refundWrap").hidden = r.value !== "refund" || !r.checked; });
+    });
+  },
+  "credit-refunded": function (id) {
+    var c = byId(state.data.invoices, id);
+    showModal({
+      icon: "pound", title: "Mark " + c.number + " as refunded", text: "When did you pay the " + money(docTotals(c).gross) + " back?",
+      body: '<div class="modal-form">' + field("Date refunded (DD/MM/YYYY)", '<input class="field-input" id="refundDate2" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY" value="' + ukDate(todayIso()) + '">') + '</div>',
+      focus: "#refundDate2",
+      buttons: [
+        { label: "Mark as refunded", cls: "modal-primary", run: function () {
+          var iso = parseUkDate(document.getElementById("refundDate2").value);
+          if (!iso) { toast("Enter the date as DD/MM/YYYY, e.g. " + ukDate(todayIso()) + "."); return false; }
+          c.refundDate = iso; save(); render(); toast("Refunded on " + fmtDate(iso) + ".");
+        } },
+        { label: "Cancel", cls: "modal-neutral" }
+      ]
+    });
+  },
   "doc-accept": function (id) {
     var d = byId(state.data.invoices, id); d.status = "accepted";
     var js = docJobs(d); js.forEach(function (j) { if (j.status === "Potential" || j.status === "Pencilled") j.status = "Confirmed"; });
@@ -664,8 +744,12 @@ var ACTIONS = {
   },
   "doc-void": function (id) {
     var d = byId(state.data.invoices, id);
-    if (!confirm("Void " + d.number + "? It stays on record but no longer counts, and its charges become available to invoice again.")) return;
+    var credits = d.kind === "invoice" ? state.data.invoices.filter(function (c) { return c.kind === "credit" && c.invoiceId === d.id && c.status !== "void"; }) : [];
+    if (!confirm(d.kind === "credit" ? "Void credit note " + d.number + "? It stays on record but no longer counts."
+      : "Void " + d.number + "? It stays on record but no longer counts, and its charges become available to invoice again." + (credits.length ? " Its credit note" + (credits.length === 1 ? " " : "s ") + credits.map(function (c) { return c.number; }).join(", ") + (credits.length === 1 ? " is" : " are") + " voided too." : ""))) return;
     d.status = "void"; releaseDocSources(d);
+    credits.forEach(function (c) { c.status = "void"; });
+    if (d.kind === "credit") { var ci = byId(state.data.invoices, d.invoiceId); if (ci) docJobs(ci).forEach(refreshJobStatus); }
     docJobs(d).forEach(function (j) { if (j.status === "Awaiting Payment") j.status = "Confirmed"; });
     save(); render();
   },
@@ -675,7 +759,7 @@ var ACTIONS = {
     releaseDocSources(d);
     state.data.invoices = state.data.invoices.filter(function (x) { return x.id !== id; });
     // Give the number back if it was the last one issued.
-    var s = state.data.settings, key = d.kind === "quote" ? "nextQuoteNo" : "nextInvoiceNo", prefix = d.kind === "quote" ? s.quotePrefix : s.invoicePrefix;
+    var s = state.data.settings, key = docNumberKey(d.kind), prefix = docNumberPrefix(d.kind);
     if (d.number === prefix + String(num(s[key]) - 1).padStart(4, "0")) s[key] = num(s[key]) - 1;
     save(); history.length > 1 ? history.back() : go("invoices");
   },

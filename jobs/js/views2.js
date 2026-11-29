@@ -8,8 +8,9 @@
 function clientStats(cId) {
   var jobs = state.data.jobs.filter(function (j) { return j.clientId === cId; });
   var invs = liveInvoices().filter(function (i) { return i.clientId === cId; });
-  var billed = invs.reduce(function (s, i) { return s + docTotals(i).gross; }, 0);
-  var owed = invs.filter(function (i) { return i.status === "sent"; }).reduce(function (s, i) { return s + docTotals(i).gross; }, 0);
+  var credited = creditTotal(issuedCredits().filter(function (c) { return c.clientId === cId; }));
+  var billed = invs.reduce(function (s, i) { return s + docTotals(i).gross; }, 0) - credited;
+  var owed = invs.reduce(function (s, i) { return s + invoiceOwed(i); }, 0);
   return { jobs: jobs, invoices: invs, billed: round2(billed), owed: round2(owed) };
 }
 function renderClients() {
@@ -35,7 +36,8 @@ function renderClientPage(id) {
   if (!c) return emptyBlock("Client not found", "It may have been deleted on another device.", '<a class="btn" href="#/clients">Back to clients</a>');
   var st = clientStats(c.id), score = paymentScore(c.id);
   var issued = st.invoices.filter(function (i) { return i.status !== "draft"; });
-  var billed = sumGross(issued), paid = sumGross(issued.filter(function (i) { return i.status === "paid"; }));
+  var cCredits = issuedCredits().filter(function (x) { return x.clientId === c.id; });
+  var billed = round2(sumGross(issued) - creditTotal(cCredits)), paid = round2(issued.reduce(function (s, i) { return s + invoicePaidAmount(i); }, 0) - creditTotal(cCredits.filter(function (x) { return x.settle === "refund" && x.refundDate; })));
   var head = '<div class="page-head client-head"><a class="back-link" href="#/clients">← Clients</a>' +
     '<div class="client-title"><div><h1 class="page-title accent-title">' + escapeHtml(c.name || "New client") + '</h1><div class="page-sub">Client details &amp; invoice history</div></div>' +
     '<div class="btn-row"><a class="btn" href="#/clients/' + encodeURIComponent(c.id) + '/statement">' + icon("file") + ' Statement of account</a>' +
@@ -236,9 +238,10 @@ function renderPrices() {
 /* ---------- Quotes & Invoices list ---------- */
 var INV_FILTERS = [
   { key: "active", label: "Invoices", test: function (i) { return i.kind === "invoice" && i.status !== "void"; } },
-  { key: "open", label: "Unpaid", test: function (i) { return i.kind === "invoice" && (i.status === "draft" || i.status === "sent"); } },
+  { key: "open", label: "Unpaid", test: function (i) { return i.kind === "invoice" && (i.status === "draft" || invoiceOwed(i) > 0); } },
   { key: "paid", label: "Paid", test: function (i) { return i.kind === "invoice" && i.status === "paid"; } },
   { key: "quotes", label: "Quotes", test: function (i) { return i.kind === "quote" && i.status !== "void"; } },
+  { key: "credits", label: "Credit notes", test: function (i) { return i.kind === "credit" && i.status !== "void"; } },
   { key: "void", label: "Void", test: function (i) { return i.status === "void"; } },
   { key: "all", label: "All", test: function () { return true; } }
 ];
@@ -248,31 +251,39 @@ function renderInvoices() {
   var f = INV_FILTERS.filter(function (x) { return x.key === state.invFilter; })[0] || INV_FILTERS[0];
   var list = all.filter(f.test).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.number < b.number ? 1 : -1); });
   var settled = liveInvoices().filter(function (i) { return i.status === "paid"; });
-  var owing = liveInvoices().filter(function (i) { return i.status === "sent"; }), overdue = owing.filter(isOverdue);
-  var y = currentTaxYear(), paidYear = sumGross(settled.filter(function (i) { return inTaxYear(i.paidDate || i.date, y); }));
+  var owing = liveInvoices().filter(function (i) { return invoiceOwed(i) > 0; }), overdue = owing.filter(isOverdue);
+  var refunds = issuedCredits().filter(function (c) { return c.settle === "refund" && c.refundDate; });
+  var y = currentTaxYear();
+  // Money actually received, less anything refunded.
+  var settledTotal = round2(settled.reduce(function (s, i) { return s + invoicePaidAmount(i); }, 0) - creditTotal(refunds));
+  var paidYear = round2(settled.filter(function (i) { return inTaxYear(i.paidDate || i.date, y); }).reduce(function (s, i) { return s + invoicePaidAmount(i); }, 0) - creditTotal(refunds.filter(function (c) { return inTaxYear(c.refundDate, y); })));
+  var sumOwed = function (list) { return round2(list.reduce(function (s, i) { return s + invoiceOwed(i); }, 0)); };
   var chips = '<div class="chips">' + INV_FILTERS.map(function (x) {
     return '<button class="chip' + (x.key === f.key ? " active" : "") + '" data-action="inv-filter" data-id="' + x.key + '">' + x.label + ' <span>' + all.filter(x.test).length + '</span></button>';
   }).join("") + '</div>';
   var rows = list.map(function (i) {
-    var jobs = docJobs(i), isInv = i.kind === "invoice";
-    var cls = i.status === "paid" || i.status === "accepted" ? "ds-paid" : isOverdue(i) ? "ds-overdue" : "ds-" + i.status;
+    var jobs = docJobs(i), isInv = i.kind === "invoice", isCr = i.kind === "credit", against = isCr ? byId(state.data.invoices, i.invoiceId) : null;
+    var cls = (isCr && i.status === "issued") || isCredited(i) ? "ds-credit" : i.status === "paid" || i.status === "accepted" ? "ds-paid" : isOverdue(i) ? "ds-overdue" : "ds-" + i.status;
     var act = btn("View", "open-doc", { id: i.id, cls: "btn-sm btn-dark" });
     if (isInv && i.status === "draft") act += btn("Mark Sent", "doc-sent", { id: i.id, cls: "btn-sm btn-amber" });
-    if (isInv && i.status === "sent") act += btn("Mark Paid", "doc-paid", { id: i.id, cls: "btn-sm btn-amber" });
+    if (isInv && i.status === "sent" && invoiceOwed(i) > 0) act += btn("Mark Paid", "doc-paid", { id: i.id, cls: "btn-sm btn-amber" });
+    if (isCr && i.status === "issued" && i.settle === "refund" && !i.refundDate) act += btn("Mark Refunded", "credit-refunded", { id: i.id, cls: "btn-sm btn-amber" });
+    if (against) act += btn(against.number, "open-doc", { id: against.id, cls: "btn-sm" });
     if (isInv && i.status === "paid") act += btn("Mark Unpaid", "doc-unpaid", { id: i.id, cls: "btn-sm btn-amber" });
     if (i.projectId && projectById(i.projectId)) act += btn("Project", "open-project-client", { id: i.projectId, cls: "btn-sm" });
     else if (jobs.length === 1) act += btn("Job", "open-job", { id: jobs[0].id, cls: "btn-sm" });
     return '<tr>' +
-      '<td><a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' + (isInv ? "" : '<div class="lr-sub">Quote</div>') + '</td>' +
+      '<td><a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' + (isInv ? "" : '<div class="lr-sub">' + (isCr ? "Credit note" : "Quote") + '</div>') + '</td>' +
       '<td><div class="inv-title">' + escapeHtml(i.title || (jobs[0] && jobs[0].title) || "—") + '</div><div class="inv-client">' + escapeHtml(i.client.name || "") + '</div>' +
-        '<div class="lr-sub">' + fmtDate(i.date) + (isInv && i.status !== "paid" && i.status !== "void" ? " · due " + fmtDate(i.due) : "") + (i.status === "paid" && i.paidDate ? " · paid " + fmtDate(i.paidDate) : "") + '</div></td>' +
+        '<div class="lr-sub">' + fmtDate(i.date) + (isCr ? (against ? " · against " + escapeHtml(against.number) : "") + (i.refundDate ? " · refunded " + fmtDate(i.refundDate) : "")
+          : (isInv && i.status !== "paid" && i.status !== "void" && !isCredited(i) ? " · due " + fmtDate(i.due) : "") + (i.status === "paid" && i.paidDate ? " · paid " + fmtDate(i.paidDate) : "")) + '</div></td>' +
       '<td><span class="tag ' + cls + '">' + escapeHtml(invoiceStatusText(i)) + '</span></td>' +
-      '<td class="num inv-total">' + money(docTotals(i).gross) + '</td>' +
+      '<td class="num inv-total">' + (isCr ? money(-docTotals(i).gross) : money(docTotals(i).gross)) + '</td>' +
       '<td class="inv-actions"><div class="btn-row nowrap">' + act + '</div></td></tr>';
   }).join("");
   return '<div class="stat-grid fin-stats">' +
-      stat("Settled income", money(sumGross(settled)), money(paidYear) + " this tax year (" + taxYearLabel(y) + ")", "good") +
-      stat("Accounts receivable", money(sumGross(owing)), overdue.length ? money(sumGross(overdue)) + " overdue" : owing.length ? "Nothing overdue" : "Nothing owed", overdue.length ? "warn" : "info") +
+      stat("Settled income", money(settledTotal), money(paidYear) + " this tax year (" + taxYearLabel(y) + ")", "good") +
+      stat("Accounts receivable", money(sumOwed(owing)), overdue.length ? money(sumOwed(overdue)) + " overdue" : owing.length ? "Nothing overdue" : "Nothing owed", overdue.length ? "warn" : "info") +
     '</div>' +
     '<div class="card log-table-wrap inv-card"><div class="cap-head inv-head"><div><div class="inv-card-title">' + escapeHtml(f.key === "active" ? "Invoices" : f.label) + '</div><div class="lr-sub">' + (f.key === "active" ? "Active invoices shown by default" : list.length + " shown") + '</div></div>' + chips + '</div>' +
     '<div class="table-scroll"><table class="log-table inv-table"><thead><tr><th>Doc ref</th><th>Project / description</th><th>Status</th><th class="num">Total</th><th class="inv-actions">Actions</th></tr></thead><tbody>' +
@@ -284,6 +295,7 @@ function sumGross(list) { return round2(list.reduce(function (s, i) { return s +
 function renderDocPage(id) {
   var d = byId(state.data.invoices, id);
   if (!d) return emptyBlock("Not found", "This quote or invoice may have been deleted on another device.", '<a class="btn" href="#/invoices">Back</a>');
+  if (d.kind === "credit") return renderCreditPage(d);
   var isInv = d.kind === "invoice", draft = d.status === "draft";
   var job = jobById(d.jobId), proj = d.projectId ? projectById(d.projectId) : null;
   var t = docTotals(d);
@@ -293,7 +305,8 @@ function renderDocPage(id) {
   actions.push(btn("Print", "doc-print", { id: d.id }));
   if (d.status !== "void") actions.push(btn("Email…", "doc-email", { id: d.id }));
   if (draft) actions.push(btn("Mark as sent", "doc-sent", { id: d.id }));
-  if (isInv && d.status === "sent") actions.push(btn("Mark as paid", "doc-paid", { id: d.id }));
+  if (isInv && d.status === "sent" && invoiceOwed(d) > 0) actions.push(btn("Mark as paid", "doc-paid", { id: d.id }));
+  if (isInv && (d.status === "sent" || d.status === "paid") && creditableLeft(d) > 0) actions.push(btn("Credit note", "doc-credit", { id: d.id }));
   if (isInv && d.status === "paid") actions.push(btn("Mark as unpaid", "doc-unpaid", { id: d.id }));
   if (!isInv && (d.status === "sent" || d.status === "draft")) { actions.push(btn("Accepted", "doc-accept", { id: d.id })); actions.push(btn("Declined", "doc-decline", { id: d.id })); }
   if (!isInv && d.status !== "void") actions.push(btn("Turn into invoice", "doc-convert", { id: d.id }));
@@ -337,16 +350,77 @@ function renderDocPage(id) {
       '<h1 class="page-title">' + (isInv ? "Invoice " : "Quote ") + escapeHtml(d.number) + '</h1>' + docStatusTag(d) +
       (d.status === "paid" ? '<span class="lr-sub">Paid ' + fmtDate(d.paidDate) + '</span>' : "") + '</div>' +
     '<div class="btn-row doc-actions no-print">' + actions.join("") + '</div>' +
+    (isInv ? renderInvoiceCredits(d) : "") +
+    editor + renderDocSheet(d, t);
+}
+// On an invoice: its credit notes, and what's left to pay.
+function renderInvoiceCredits(d) {
+  var list = state.data.invoices.filter(function (c) { return c.kind === "credit" && c.invoiceId === d.id && c.status !== "void"; });
+  if (!list.length) return "";
+  var owed = invoiceOwed(d);
+  return '<div class="card job-card no-print credit-strip"><div class="settings-title">Credit notes</div>' +
+    list.map(function (c) {
+      return '<div class="credit-line"><a class="ref-link" href="#/doc/' + encodeURIComponent(c.id) + '">' + escapeHtml(c.number) + '</a>' +
+        '<span>' + fmtDate(c.date) + (c.summary ? " · " + escapeHtml(c.summary.split("\n")[0]) : "") + '</span>' + docStatusTag(c) +
+        '<b class="num">' + money(-docTotals(c).gross) + '</b></div>';
+    }).join("") +
+    (d.status === "sent" ? '<div class="credit-left">' + (owed > 0 ? 'Left to pay: <b>' + money(owed) + '</b>' : 'Nothing left to pay \u2014 fully credited.') + '</div>' : "") +
+  '</div>';
+}
+
+/* ---------- A credit note ---------- */
+function renderCreditPage(d) {
+  var inv = byId(state.data.invoices, d.invoiceId), draft = d.status === "draft", t = docTotals(d);
+  var actions = [btn("Download PDF", "doc-pdf", { id: d.id, cls: "btn-primary" }), btn("Print", "doc-print", { id: d.id })];
+  if (d.status !== "void") actions.push(btn("Email\u2026", "doc-email", { id: d.id }));
+  if (draft) actions.push(btn("Issue credit note", "credit-issue", { id: d.id, cls: "btn-good" }));
+  if (d.status === "issued" && d.settle === "refund" && !d.refundDate) actions.push(btn("Mark as refunded", "credit-refunded", { id: d.id }));
+  if (d.status === "issued") actions.push(btn("Edit again", "doc-redraft", { id: d.id }));
+  if (draft) actions.push(btn("Delete", "doc-delete", { id: d.id, cls: "btn-danger" }));
+  else if (d.status !== "void") actions.push(btn("Void", "doc-void", { id: d.id, cls: "btn-danger" }));
+  var left = inv ? creditableLeft(inv, d) : 0;
+  var editor = "";
+  if (draft) {
+    var items = d.items.map(function (it) {
+      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { sub: it.id, rerender: true }) + '</td>' +
+        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="actions-cell"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">\u2715</button></td></tr>';
+    }).join("");
+    editor = '<div class="card job-card no-print"><div class="settings-title">Edit credit note</div>' +
+      '<div class="lr-sub credit-help">Starts as a copy of ' + (inv ? escapeHtml(inv.number) : "the invoice") + '. Change the lines to what you\u2019re crediting: lower a quantity or price, or remove lines. Up to <b>' + money(left) + '</b> can be credited on this invoice.</div>' +
+      '<div class="form-grid">' +
+        field("Credit note date", bound("doc", d.id, "date", d.date, { type: "date", rerender: true })) +
+        field("Number", bound("doc", d.id, "number", d.number, { rerender: true })) +
+        field("Reason (shown on the credit note)", bound("doc", d.id, "summary", d.summary, { type: "textarea", rows: 2, rerender: true, placeholder: "e.g. Show cut short - one hour not worked" }), "full") +
+      '</div>' +
+      '<div class="log-table-wrap"><table class="log-table items-table"><thead><tr><th>Description</th><th class="qty-cell">Qty</th><th class="price-cell">Price</th><th class="actions-col"></th></tr></thead><tbody>' + items + '</tbody></table></div>' +
+      '<div class="btn-row items-actions">' + btn("\uFF0B Add line", "doc-item-add", { id: d.id, cls: "btn-sm" }) + '</div>' +
+      (t.gross > left + 0.005 ? '<div class="import-note credit-warn">This is more than can be credited on ' + escapeHtml(inv ? inv.number : "the invoice") + ' (' + money(left) + ' left).</div>' : "") +
+    '</div>';
+  } else if (d.status === "issued") {
+    editor = '<div class="card job-card no-print dates-card"><div class="settings-title">Dates</div><div class="form-grid">' +
+      field("Credit note date", bound("doc", d.id, "date", d.date, { type: "date", rerender: true })) +
+      (d.settle === "refund" ? field("Date refunded", bound("doc", d.id, "refundDate", d.refundDate || "", { type: "date", rerender: true })) : "") +
+    '</div><div class="lr-sub">' + (d.settle === "refund" ? "Refunded to the client." : "Taken off what the client owes.") + ' Press Save after changing a date.</div></div>';
+  }
+  var back = inv ? ["#/doc/" + encodeURIComponent(inv.id), "Invoice " + inv.number] : ["#/invoices", "Quotes & Invoices"];
+  return '<div class="page-head no-print"><a class="back-link" href="' + back[0] + '">\u2190 ' + escapeHtml(back[1]) + '</a>' +
+      '<h1 class="page-title">Credit note ' + escapeHtml(d.number) + '</h1>' + docStatusTag(d) +
+      (d.refundDate ? '<span class="lr-sub">Refunded ' + fmtDate(d.refundDate) + '</span>' : "") + '</div>' +
+    '<div class="btn-row doc-actions no-print">' + actions.join("") + '</div>' +
     editor + renderDocSheet(d, t);
 }
 
 /* The on-screen preview. Laid out the same way as the downloaded PDF
    (pdf.js), so what you see is what the client gets. */
 function renderDocSheet(d, t) {
-  var s = state.data.settings, isInv = d.kind === "invoice";
+  var s = state.data.settings, isInv = d.kind === "invoice", isCr = d.kind === "credit";
+  var against = isCr ? byId(state.data.invoices, d.invoiceId) : null;
   var from = [s.yourName && s.businessName ? s.yourName : ""].concat(String(s.address || "").split("\n"), [s.phone, s.email, s.website])
     .map(function (x) { return (x || "").trim(); }).filter(Boolean);
-  var meta = [[isInv ? "Invoice Date" : "Quote Date", fmtDate(d.date)], [isInv ? "Due Date" : "Valid Until", fmtDate(d.due)]];
+  var meta = isCr ? [["Credit Note Date", fmtDate(d.date)]].concat(against ? [["Against Invoice", against.number]] : [])
+    : [[isInv ? "Invoice Date" : "Quote Date", fmtDate(d.date)], [isInv ? "Due Date" : "Valid Until", fmtDate(d.due)]];
   if (d.client.supplierRef) meta.push(["Supplier Ref", d.client.supplierRef]);
   if (s.vatRegistered && s.vatNumber) meta.push(["VAT No.", s.vatNumber]);
   var hasJob = !!(d.title || d.venue || d.jobDates || d.po);
@@ -354,7 +428,7 @@ function renderDocSheet(d, t) {
     return '<tr><td>' + escapeHtml(it.desc) + '</td><td class="num">' + escapeHtml(String(num(it.qty))) + '</td><td class="num">' + money(it.price) + '</td><td class="num">' + money(lineNet(it)) + '</td></tr>';
   }).join("");
   var bankCols = [["Account Name", s.accountName], ["Account Number", s.accountNumber], ["Sort Code", s.sortCode], ["Reference", d.number]].filter(function (c) { return c[1]; });
-  var bank = (isInv || s.showBankOnQuotes) && (s.accountNumber || s.sortCode) ?
+  var bank = !isCr && (isInv || s.showBankOnQuotes) && (s.accountNumber || s.sortCode) ?
     '<div class="ds-shade"><div class="ds-h">Payment Details' + (s.bankName ? " · " + escapeHtml(s.bankName) : "") + '</div><div class="ds-bank">' +
       bankCols.map(function (c) { return '<div><div class="ds-h">' + c[0] + '</div><div class="ds-v">' + escapeHtml(c[1]) + '</div></div>'; }).join("") + '</div></div>' : "";
   var terms = String(d.terms || "").replace(/\{days\}/g, String(d.termsDays || s.paymentTerms)).trim();
@@ -369,11 +443,11 @@ function renderDocSheet(d, t) {
       '<div class="ds-from">' + (s.logo ? '<img class="ds-logo" src="' + attr(s.logo) + '" alt="">' : "") +
         '<div><div class="ds-h">From</div><div class="ds-biz">' + escapeHtml(s.businessName || s.yourName || "Your business name") + '</div>' +
         '<div class="ds-dim pre">' + escapeHtml(from.join("\n")) + '</div></div></div>' +
-      '<div class="ds-title"><div class="ds-kind">' + (isInv ? "INVOICE" : "QUOTE") + '</div><div class="ds-no">' + escapeHtml(d.number) + '</div>' +
+      '<div class="ds-title"><div class="ds-kind">' + (isCr ? "CREDIT NOTE" : isInv ? "INVOICE" : "QUOTE") + '</div><div class="ds-no">' + escapeHtml(d.number) + '</div>' +
         meta.map(function (m) { return '<div class="ds-meta"><div class="ds-h">' + m[0] + '</div><div class="ds-v ds-v-lg">' + escapeHtml(m[1]) + '</div></div>'; }).join("") + '</div>' +
     '</div>' +
     '<div class="ds-boxes' + (hasJob ? "" : " one") + '">' +
-      '<div class="ds-box"><div class="ds-h">' + (isInv ? "Bill To" : "Prepared For") + '</div>' +
+      '<div class="ds-box"><div class="ds-h">' + (isCr ? "Credit To" : isInv ? "Bill To" : "Prepared For") + '</div>' +
         '<div class="ds-client">' + escapeHtml(d.client.name || "") + '</div>' +
         (d.client.email ? '<div class="ds-email">' + escapeHtml(d.client.email) + '</div>' : "") +
         '<div class="pre">' + escapeHtml(String(d.client.address || "").trim()) + '</div>' +
@@ -390,8 +464,9 @@ function renderDocSheet(d, t) {
     '<div class="ds-totals">' +
       '<div class="ds-trow"><span>Subtotal</span><b>' + money(t.net) + '</b></div>' +
       (d.vatRate ? '<div class="ds-trow"><span>VAT @ ' + num(d.vatRate) + '%</span><b>' + money(t.vat) + '</b></div>' : "") +
-      '<div class="ds-grand"><span>' + (isInv ? "Total Payable" : "Quote Total") + '</span><b>' + money(t.gross) + '</b></div>' +
+      '<div class="ds-grand"><span>' + (isCr ? "Total Credit" : isInv ? "Total Payable" : "Quote Total") + '</span><b>' + money(t.gross) + '</b></div>' +
     '</div>' +
+    (isCr && d.status === "issued" ? '<div class="ds-shade"><div class="ds-h">' + escapeHtml(creditSettleText(d)) + '</div></div>' : "") +
     bank + termsHtml +
   '</div>';
 }

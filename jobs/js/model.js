@@ -79,6 +79,35 @@ function docTotals(doc) {
   return { net: net, vat: vat, gross: round2(net + vat) };
 }
 function liveInvoices() { return state.data.invoices.filter(function (i) { return i.kind === "invoice" && i.status !== "void"; }); }
+
+/* ---------- Credit notes ----------
+   A credit note (kind "credit") is raised against one invoice (invoiceId).
+   Draft until issued; once issued it either comes off what the client
+   owes (settle "balance") or is paid back to them (settle "refund", with
+   refundDate - only for paid invoices). */
+function issuedCredits() { return state.data.invoices.filter(function (c) { return c.kind === "credit" && c.status === "issued"; }); }
+function creditsFor(inv) { return issuedCredits().filter(function (c) { return c.invoiceId === inv.id; }); }
+function creditTotal(list) { return round2(list.reduce(function (s, c) { return s + docTotals(c).gross; }, 0)); }
+// What's still to pay on an invoice: its total less credits taken off the balance.
+function invoiceOwed(i) {
+  if (i.kind !== "invoice" || i.status !== "sent") return 0;
+  return Math.max(0, round2(docTotals(i).gross - creditTotal(creditsFor(i).filter(function (c) { return c.settle !== "refund"; }))));
+}
+// What was actually paid (recorded when it's marked paid; older invoices: the total).
+function invoicePaidAmount(i) { return i.status !== "paid" ? 0 : (i.paidAmount === undefined || i.paidAmount === null || i.paidAmount === "" ? docTotals(i).gross : num(i.paidAmount)); }
+// Fully credited before it was paid: nothing left to pay.
+function isCredited(i) { return i.kind === "invoice" && i.status === "sent" && creditsFor(i).length > 0 && invoiceOwed(i) <= 0; }
+// The line printed on an issued credit note saying what happens to the money.
+function creditSettleText(c) {
+  var inv = byId(state.data.invoices, c.invoiceId), ref = inv ? inv.number : "the invoice";
+  if (c.settle === "refund") return c.refundDate ? "Refunded to you on " + fmtDate(c.refundDate) + "." : "This amount will be refunded to you.";
+  return inv && inv.status === "sent" ? "Taken off invoice " + ref + "." : "Credited to your account against invoice " + ref + ".";
+}
+// How much more can be credited on an invoice (not counting `except`, e.g. the draft being edited).
+function creditableLeft(i, except) {
+  var used = state.data.invoices.filter(function (c) { return c.kind === "credit" && c.invoiceId === i.id && c.status === "issued" && c !== except; });
+  return Math.max(0, round2(docTotals(i).gross - creditTotal(used)));
+}
 // An invoice is for one job (jobId), or for several jobs in a project (jobIds).
 function invoicesForJob(jobId) {
   return state.data.invoices.filter(function (i) { return i.jobId === jobId || (i.jobIds && i.jobIds.indexOf(jobId) !== -1); });
@@ -108,6 +137,11 @@ function invoiceStatusText(i) {
     var diff = daysBetween(i.paidDate, i.due);
     return diff > 0 ? "Paid (" + diff + "d early)" : diff < 0 ? "Paid (" + -diff + "d late)" : "Paid (on time)";
   }
+  if (i.kind === "credit") {
+    if (i.status !== "issued") return { draft: "Draft", void: "Void" }[i.status] || i.status;
+    return i.settle === "refund" ? (i.refundDate ? "Refunded" : "Refund due") : "Credited";
+  }
+  if (isCredited(i)) return "Credited";
   if (isOverdue(i)) return "Overdue (" + daysBetween(i.due, todayIso()) + "d)";
   return { draft: "Draft", sent: "Sent", void: "Void" }[i.status] || i.status;
 }
@@ -127,8 +161,14 @@ function clientStatement(clientId, from, to) {
       // and the invoice never looks unpaid (in any date range).
       var paidOn = i.paidDate || i.date || "", early = !!(i.date && paidOn && paidOn < i.date);
       all.push({ date: early ? i.date : paidOn, ref: i.number, detail: early ? "Payment (paid early " + fmtDate(paidOn).replace(/ \d{4}$/, "") + ")" : "Payment",
-        due: "", charge: 0, paid: gross, inv: i, order: 1, paidOn: paidOn });
+        due: "", charge: 0, paid: invoicePaidAmount(i), inv: i, order: 1, paidOn: paidOn });
     }
+    // Credit notes against it (never listed before the invoice itself), and refunds paid back.
+    creditsFor(i).forEach(function (c) {
+      var amt = docTotals(c).gross, on = c.date && i.date && c.date < i.date ? i.date : (c.date || i.date || "");
+      all.push({ date: on, ref: c.number, detail: "Credit note (" + i.number + ")", due: "", charge: 0, paid: amt, inv: c, order: 2 });
+      if (c.settle === "refund" && c.refundDate) all.push({ date: c.refundDate < on ? on : c.refundDate, ref: c.number, detail: "Refund paid (" + i.number + ")", due: "", charge: amt, paid: 0, inv: c, order: 3 });
+    });
   });
   all.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order || String(a.ref).localeCompare(String(b.ref)); });
   var opening = 0, rows = [], charged = 0, paid = 0;
@@ -154,7 +194,7 @@ function statementPeriod(st) {
   if (st.to) return "Up to " + fmtDate(st.to);
   return "All transactions to date";
 }
-function isOverdue(inv) { return inv.kind === "invoice" && inv.status === "sent" && inv.due && inv.due < todayIso(); }
+function isOverdue(inv) { return inv.kind === "invoice" && inv.status === "sent" && inv.due && inv.due < todayIso() && invoiceOwed(inv) > 0; }
 
 /* Things on a job not yet put on an invoice: line items without an
    invoiceId, plus billable expenses and billable mileage not invoiced. */
@@ -196,20 +236,35 @@ function mileageForYear(y) {
 /* ---------- Income ---------- */
 // Cash basis (the default for sole traders) counts an invoice when it's
 // paid; accruals counts it on the invoice date.
+// Credit notes count as minus income: on accruals on their date; on cash
+// basis when money moves - the refund date, or (taken off the balance)
+// when the reduced invoice is paid.
 function incomeDate(inv) {
-  if (state.data.settings.accountingBasis === "accruals") return inv.date;
+  var accruals = state.data.settings.accountingBasis === "accruals";
+  if (inv.kind === "credit") {
+    if (inv.status !== "issued") return null;
+    if (accruals) return inv.date;
+    if (inv.settle === "refund") return inv.refundDate || null;
+    var i = byId(state.data.invoices, inv.invoiceId);
+    if (!i || i.status !== "paid") return null;
+    var p = i.paidDate || i.date;
+    return inv.date && inv.date > p ? inv.date : p;
+  }
+  if (accruals) return inv.date;
   return inv.status === "paid" ? (inv.paidDate || inv.date) : null;
 }
 function incomeInRange(r) {
-  return liveInvoices().filter(function (i) { var d = incomeDate(i); return d && inRange(d, r); });
+  return liveInvoices().concat(issuedCredits()).filter(function (i) { var d = incomeDate(i); return d && inRange(d, r); });
 }
+// +1 for an invoice, -1 for a credit note (for adding up income).
+function docSign(d) { return d.kind === "credit" ? -1 : 1; }
 
 /* ---------- Report for a period ---------- */
 function buildReport(y, quarterKey) {
   var r = periodRange(y, quarterKey);
   var invs = incomeInRange(r);
   var turnover = 0, vatCharged = 0;
-  invs.forEach(function (i) { var t = docTotals(i); turnover += t.net; vatCharged += t.vat; });
+  invs.forEach(function (i) { var t = docTotals(i), sg = docSign(i); turnover += sg * t.net; vatCharged += sg * t.vat; });
 
   var cats = {}; Object.keys(HMRC_CATEGORIES).forEach(function (k) { cats[k] = 0; });
   var exps = state.data.expenses.filter(function (e) { return inRange(e.date, r); });
@@ -239,10 +294,11 @@ function buildReport(y, quarterKey) {
 }
 
 /* ---------- Numbering ---------- */
+function docNumberKey(kind) { return kind === "quote" ? "nextQuoteNo" : kind === "credit" ? "nextCreditNo" : "nextInvoiceNo"; }
+function docNumberPrefix(kind) { var s = state.data.settings; return kind === "quote" ? s.quotePrefix : kind === "credit" ? (s.creditPrefix || "CN-") : s.invoicePrefix; }
 function nextDocNumber(kind) {
   var s = state.data.settings;
-  var key = kind === "quote" ? "nextQuoteNo" : "nextInvoiceNo";
-  var prefix = kind === "quote" ? s.quotePrefix : s.invoicePrefix;
+  var key = docNumberKey(kind), prefix = docNumberPrefix(kind);
   var n = Math.max(1, parseInt(s[key], 10) || 1);
   // Never reuse a number that's already been issued.
   var used = {};
@@ -266,7 +322,7 @@ function refreshJobStatus(j) {
   if (!j || j.status === "Cancelled") return;
   var invs = invoicesForJob(j.id).filter(function (i) { return i.kind === "invoice" && i.status !== "void"; });
   if (!invs.length) return;
-  var unpaid = invs.some(function (i) { return i.status !== "paid"; });
+  var unpaid = invs.some(function (i) { return i.status !== "paid" && !isCredited(i); });
   var left = jobUninvoiced(j).total > 0;
   if (!unpaid && !left) j.status = "Completed";
   else if (unpaid) j.status = "Awaiting Payment";
