@@ -434,6 +434,9 @@ function onBoundInput(el, final) {
   if (f === "clientId" && el.getAttribute("data-bind") === "job" && target.projectId) {
     var pr = projectById(target.projectId); if (!pr || pr.clientId !== target.clientId) delete target.projectId;
   }
+  // Editing a line on an invoice that came from a job's charge changes that
+  // charge on the job too, so the two always match.
+  if (el.getAttribute("data-bind") === "doc-items" && target.src && target.src.type === "item" && /^(desc|qty|price)$/.test(f)) syncJobCharge(target, f, before);
   // Keep totals on the job page up to date without redrawing as you type.
   if (el.getAttribute("data-bind") === "job-items") {
     var cell = document.querySelector('[data-line-total="' + target.id + '"]');
@@ -443,6 +446,50 @@ function onBoundInput(el, final) {
   }
   updateSaveBar();
   if (final && el.getAttribute("data-rerender")) renderAfterClick();
+}
+function syncJobCharge(line, f, before) {
+  state.data.jobs.forEach(function (j) {
+    (j.items || []).forEach(function (it) {
+      if (it.id !== line.src.id) return;
+      if (f !== "desc") { it[f] = line[f]; return; }
+      // A project invoice puts "Job name (date): " in front of each line - keep that off the job.
+      var old = String(before || ""), was = String(it.desc || ""), prefix = was && old.slice(-was.length) === was ? old.slice(0, old.length - was.length) : "";
+      var now = String(line.desc || "");
+      it.desc = prefix && now.indexOf(prefix) === 0 ? now.slice(prefix.length) : now;
+    });
+  });
+}
+// One-off catch-up (v2.9.1): invoices edited before line edits were copied
+// back to the job. Make each job charge match its invoice line. Runs once per
+// account (settings.chargesSyncedV1), only when there are no unsaved changes.
+function catchUpJobCharges() {
+  var s = state.data.settings;
+  if (s.chargesSyncedV1 || hasChanges()) return;
+  var changed = 0;
+  state.data.invoices.forEach(function (d) {
+    if (d.kind !== "invoice" || d.status === "void") return;
+    var multi = !!(d.projectId || (d.jobIds && d.jobIds.length > 1));
+    (d.items || []).forEach(function (line) {
+      if (!line.src || line.src.type !== "item") return;
+      state.data.jobs.forEach(function (j) {
+        (j.items || []).forEach(function (it) {
+          if (it.id !== line.src.id) return;
+          var desc = String(line.desc || "");
+          if (multi) {
+            // Project invoices put "Job name (date): " in front - take it off again.
+            var start = jobStartDate(j), pre = (j.title || "Job") + (start ? " (" + fmtDate(start) + ")" : "") + ": ";
+            desc = desc.indexOf(pre) === 0 ? desc.slice(pre.length) : it.desc; // can't tell where the prefix ends: leave the wording
+          }
+          var diff = it.desc !== desc || num(it.qty) !== num(line.qty) || num(it.price) !== num(line.price);
+          if (!diff) return;
+          it.desc = desc; it.qty = num(line.qty); it.price = num(line.price); changed++;
+        });
+      });
+    });
+  });
+  s.chargesSyncedV1 = true;
+  save();
+  if (changed) { render(); toast(changed + " job charge" + (changed === 1 ? "" : "s") + " updated to match " + (changed === 1 ? "its invoice" : "their invoices") + "."); }
 }
 // Clicking a button straight after typing fires "change" mid-click. Redrawing
 // then would swap the button out and swallow the click, so wait for it.
