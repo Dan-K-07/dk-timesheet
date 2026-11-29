@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.8.1"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.9.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -73,7 +73,7 @@ function defaultSettings() {
     businessName: "", yourName: "", address: "", email: "", phone: "", website: "",
     bankName: "", accountName: "", sortCode: "", accountNumber: "", showBankOnQuotes: false,
     vatRegistered: false, vatNumber: "", vatRate: 20,
-    invoicePrefix: "INV-", nextInvoiceNo: 1, quotePrefix: "QUO-", nextQuoteNo: 1,
+    invoicePrefix: "INV-", nextInvoiceNo: 1, quotePrefix: "QUO-", nextQuoteNo: 1, creditPrefix: "CN-", nextCreditNo: 1,
     paymentTerms: 30, termsText: "Payment due within {days} days of the invoice date. Please quote the invoice number as your reference.",
     homeAddress: "",
     mileageRateHigh: 0.55, mileageRateLow: 0.25, mileageThreshold: 10000,

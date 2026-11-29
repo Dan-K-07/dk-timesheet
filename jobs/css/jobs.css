@@ -84,6 +84,22 @@ textarea.field-input { width: 100%; resize: vertical; line-height: 1.45; font-fa
 .ds-paid, .ds-accepted { color: var(--holiday); background: var(--holiday-bg); }
 .ds-overdue, .ds-declined { color: var(--sick); background: var(--sick-bg); }
 .ds-void { color: var(--ink-dim); background: var(--panel-2); text-decoration: line-through; }
+.ds-credit, .ds-issued { color: var(--accent); background: var(--accent-soft); }
+
+/* Credit notes */
+.credit-strip .credit-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.credit-strip .credit-line:last-of-type { border-bottom: none; }
+.credit-strip .credit-line > span:not(.tag) { color: var(--ink-dim); flex: 1; min-width: 140px; }
+.credit-strip .credit-line b.num { font-family: var(--font-mono); }
+.credit-left { margin-top: 8px; font-size: 13.5px; }
+.credit-help { margin: -2px 0 12px; }
+.credit-warn { margin-top: 10px; }
+.credit-settle { display: grid; gap: 10px; text-align: left; }
+.settle-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.settle-opt input { margin-top: 3px; }
+.settle-opt > span { display: flex; flex-direction: column; gap: 2px; }
+.settle-opt.disabled { opacity: 0.55; cursor: not-allowed; }
+.credit-settle .field[hidden] { display: none; }
 
 /* Page heading */
 .page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }

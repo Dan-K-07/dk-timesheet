@@ -142,7 +142,7 @@ function renderReports() {
     chips +
     '<div class="lr-sub period-line">' + fmtDate(rep.range.from) + ' → ' + fmtDate(rep.range.to) + ' · income counted ' + (s.accountingBasis === "accruals" ? "on invoice date (accruals)" : "when paid (cash basis)") + '</div>' +
     '<div class="stat-grid">' +
-      stat("Turnover" + (vatOn() ? " (excl. VAT)" : ""), money(rep.turnover), rep.invoices.length + " invoice" + (rep.invoices.length === 1 ? "" : "s")) +
+      stat("Turnover" + (vatOn() ? " (excl. VAT)" : ""), money(rep.turnover), (function (n, c) { return n + " invoice" + (n === 1 ? "" : "s") + (c ? " · " + c + " credit note" + (c === 1 ? "" : "s") : ""); })(rep.invoices.filter(function (i) { return i.kind === "invoice"; }).length, rep.invoices.filter(function (i) { return i.kind === "credit"; }).length)) +
       stat("Allowable expenses", money(rep.allowable), "Including mileage allowance") +
       stat("Net profit", money(rep.profit), "Turnover minus allowable expenses", rep.profit < 0 ? "warn" : "") +
     '</div>' +
@@ -204,6 +204,8 @@ function renderSettings() {
       field("Invoice prefix", bound(id, id, "invoicePrefix", s.invoicePrefix)) +
       field("Next invoice number", bound(id, id, "nextInvoiceNo", s.nextInvoiceNo, { num: true, type: "number" })) +
       field("Quote prefix", bound(id, id, "quotePrefix", s.quotePrefix)) +
+      field("Credit note prefix", bound(id, id, "creditPrefix", s.creditPrefix || "CN-")) +
+      field("Next credit note number", bound(id, id, "nextCreditNo", s.nextCreditNo || 1, { num: true, type: "number" })) +
       field("Next quote number", bound(id, id, "nextQuoteNo", s.nextQuoteNo, { num: true, type: "number" })) +
       field("Default payment terms (days)", bound(id, id, "paymentTerms", s.paymentTerms, { num: true, type: "number" })) +
       field("Quotes valid for (days)", bound(id, id, "quoteValidDays", s.quoteValidDays || 30, { num: true, type: "number" })) +
