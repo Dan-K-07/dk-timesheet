@@ -494,23 +494,55 @@ function renderLog() {
     return toolbar + renderEmpty();
   }
 
+  var pages = logPages(entries);
+  var pageEntries = logPageEntries();
   var selCount = entries.filter(function (e) { return isSelected(e.id); }).length;
-  var allSelected = entries.length > 0 && selCount === entries.length;
+  var pageSel = pageEntries.filter(function (e) { return isSelected(e.id); }).length;
+  var allSelected = pageEntries.length > 0 && pageSel === pageEntries.length;
   var bulkBar = selCount > 0 ? renderBulkBar(selCount) : "";
+  var pager = renderLogPager(pages);
 
-  var rows = entries.map(function (e) {
+  var rows = pageEntries.map(function (e) {
     if (state.editingId === e.id) return renderEntryFormRow(e);
     return renderRow(e);
   }).join("");
 
-  return toolbar + bulkBar + formHtml +
-    '<div class="card log-table-wrap"><table class="log-table"><thead><tr>' +
-      '<th style="width:32px;"><input type="checkbox" id="selectAllChk"' + (allSelected ? " checked" : "") + '></th>' +
+  return toolbar + bulkBar + formHtml + pager.replace('class="log-pager"', 'class="log-pager log-pager-top"') +
+    '<div class="card log-table-wrap" id="logTable"><table class="log-table"><thead><tr>' +
+      '<th style="width:32px;"><input type="checkbox" id="selectAllChk" aria-label="Select all on this page"' + (allSelected ? " checked" : "") + '></th>' +
       '<th>Date</th><th>Start</th><th>End</th><th class="num">Break</th>' +
       '<th class="num">Hrs</th><th class="num center">Hrs worked</th><th class="num">Rate</th><th class="num">Pay</th>' +
       '<th>Type</th><th>Notes</th><th class="actions-col"></th>' +
     '</tr></thead><tbody>' + (rows || '<tr><td colspan="12" style="text-align:center;color:var(--ink-dim);padding:26px;">No entries match these filters.</td></tr>') + '</tbody></table></div>' +
-    '<p class="footnote">' + entries.length + ' of ' + state.entries.length + ' entries shown. Data is saved in this browser only \u2014 export a copy from time to time.</p>';
+    pager +
+    '<p class="footnote">' + (pages.length > 1 ? LOG_PAGE_DAYS + ' days per page. ' : '') + entries.length + ' of ' + state.entries.length + ' entries match. Data is saved in this browser only \u2014 export a copy from time to time.</p>';
+}
+
+/* Page buttons under (and over) All Data: ‹ 1 2 3 … 10 ›, plus the dates
+   the page covers. Nothing when everything fits on one page. */
+function renderLogPager(pages) {
+  if (pages.length < 2) return "";
+  var cur = state.logPage, n = pages.length, list = [];
+  for (var i = 0; i < n; i++) {
+    if (i === 0 || i === n - 1 || Math.abs(i - cur) <= 1 || n <= 7) list.push(i);
+    else if (list[list.length - 1] !== "gap") list.push("gap");
+  }
+  var pg = pages[cur], a = pg[0].date, b = pg[pg.length - 1].date;
+  var from = a < b ? a : b, to = a < b ? b : a;
+  var btn = function (i, label, aria, disabled) {
+    return '<button type="button" class="btn btn-sm pager-btn' + (i === cur && !aria ? " active" : "") + '" data-log-page="' + i + '"' +
+      (aria ? ' aria-label="' + aria + '"' : ' aria-label="Page ' + (i + 1) + '"') +
+      (i === cur && !aria ? ' aria-current="page"' : "") + (disabled ? " disabled" : "") + '>' + label + '</button>';
+  };
+  var older = state.sortDir === "desc";
+  return '<nav class="log-pager" aria-label="All Data pages">' +
+    '<div class="pager-btns">' +
+      btn(cur - 1, "‹", older ? "Newer days" : "Earlier days", cur === 0) +
+      list.map(function (i) { return i === "gap" ? '<span class="pager-gap">…</span>' : btn(i, String(i + 1)); }).join("") +
+      btn(cur + 1, "›", older ? "Older days" : "Later days", cur === n - 1) +
+    '</div>' +
+    '<div class="pager-info">Page ' + (cur + 1) + ' of ' + n + ' · ' + fmtDate(from) + ' – ' + fmtDate(to) + '</div>' +
+  '</nav>';
 }
 
 function renderBulkBar(selCount) {

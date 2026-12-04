@@ -17,6 +17,34 @@ function filteredEntries() {
     return true;
   });
 }
+/* All Data shows LOG_PAGE_DAYS days per page. It counts days (dates), not
+   entries, so a day with two entries is never split across two pages. */
+var LOG_PAGE_DAYS = 62;
+function logPages(entries) {
+  var pages = [], dates = 0, last = null;
+  entries.forEach(function (e) {
+    if (e.date !== last) {
+      if (dates % LOG_PAGE_DAYS === 0) pages.push([]);
+      dates++; last = e.date;
+    }
+    pages[pages.length - 1].push(e);
+  });
+  return pages;
+}
+// The page showing now (state.logPage, kept within range).
+function logPageEntries() {
+  var pages = logPages(filteredEntries());
+  if (state.logPage >= pages.length) state.logPage = Math.max(0, pages.length - 1);
+  if (state.logPage < 0) state.logPage = 0;
+  return pages[state.logPage] || [];
+}
+// Turns to the page that has this entry on it (e.g. after adding one).
+function showLogPageFor(id) {
+  var pages = logPages(filteredEntries());
+  for (var i = 0; i < pages.length; i++) {
+    if (pages[i].some(function (e) { return e.id === id; })) { state.logPage = i; return; }
+  }
+}
 function monthOptions() {
   var keys = {};
   state.entries.forEach(function (e) { if (e.date) keys[monthKey(e.date)] = true; });

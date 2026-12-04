@@ -53,9 +53,20 @@ function attachEvents() {
   bindIf("emptyTemplate", "click", downloadImportTemplate);
   bindIf("exportCsvBtn", "click", exportCSV);
   bindIf("exportXlsxBtn", "click", exportXLSX);
-  bindIf("sortBtn", "click", function () { state.sortDir = state.sortDir === "asc" ? "desc" : "asc"; render(); });
-  bindIf("filterMonth", "change", function (ev) { state.filterMonth = ev.target.value; render(); });
-  bindIf("filterType", "change", function (ev) { state.filterType = ev.target.value; render(); });
+  bindIf("sortBtn", "click", function () { state.sortDir = state.sortDir === "asc" ? "desc" : "asc"; state.logPage = 0; render(); });
+  bindIf("filterMonth", "change", function (ev) { state.filterMonth = ev.target.value; state.logPage = 0; render(); });
+  bindIf("filterType", "change", function (ev) { state.filterType = ev.target.value; state.logPage = 0; render(); });
+  document.querySelectorAll("[data-log-page]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var fromBottom = !!btn.closest(".log-pager:not(.log-pager-top)");
+      state.logPage = parseInt(btn.getAttribute("data-log-page"), 10) || 0;
+      state.editingId = null;
+      render();
+      // From the buttons under the table, go back up to the top of the new page.
+      var t = document.getElementById("logTable");
+      if (fromBottom && t && t.scrollIntoView) t.scrollIntoView({ block: "start" });
+    });
+  });
   bindIf("cancelEntry", "click", function () { state.adding = false; state.editingId = null; render(); });
 
   bindIf("sumFrom", "change", function (ev) { state.summaryFrom = ev.target.value; render(); });
@@ -84,6 +95,7 @@ function attachEvents() {
       vals.id = uid();
       state.entries.push(vals);
       state.adding = false;
+      showLogPageFor(vals.id);
     }
     save();
     render();
@@ -127,7 +139,7 @@ function attachEvents() {
   });
 
   bindIf("selectAllChk", "change", function (ev) {
-    var visible = filteredEntries();
+    var visible = logPageEntries(); // only the days on this page
     if (ev.target.checked) visible.forEach(function (e) { state.selectedIds[e.id] = true; });
     else visible.forEach(function (e) { delete state.selectedIds[e.id]; });
     render();
