@@ -21,7 +21,23 @@ function render() {
       '<div class="page-header"><div><h1 class="page-h1">' + t.label + '</h1><div class="page-sub">' + t.sub + '</div></div></div>' +
       body + '</div></main>' + renderBottomNav() + '</div>'; } finally { render.busy = false; }
   attachEvents();
+  fitTables();
 }
+
+// Marks tables that are wider than the screen, so their Edit/Delete column
+// is pinned to the right edge (see .is-clipped in styles.css).
+function fitTables() {
+  var wraps = document.querySelectorAll(".log-table-wrap");
+  for (var i = 0; i < wraps.length; i++) {
+    var w = wraps[i];
+    w.classList.remove("is-clipped");
+    if (w.scrollWidth > w.clientWidth + 1) w.classList.add("is-clipped");
+  }
+}
+window.addEventListener("resize", function () {
+  clearTimeout(fitTables._t);
+  fitTables._t = setTimeout(fitTables, 150);
+});
 
 function renderGate() {
   var busy = state.authBusy ? " disabled" : "";

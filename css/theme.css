@@ -292,11 +292,6 @@ body.dk-theme {
 :root[data-theme="dark"] { color-scheme: dark; }
 .dk-theme option { background-color: var(--panel); color: var(--ink); }
 
-/* ---- Touch: no double-tap zoom delay on buttons, and a soft tap flash ---- */
-.dk-theme a, .dk-theme button, .dk-theme label, .dk-theme input, .dk-theme select, .dk-theme textarea,
-.dk-theme [data-action], .dk-theme [role="button"] { touch-action: manipulation; }
-body.dk-theme { -webkit-tap-highlight-color: rgba(76, 95, 213, 0.15); }
-
 /* ---- Headings wrap evenly instead of leaving one word on its own line ---- */
 .dk-theme h1, .dk-theme h2, .dk-theme h3 { text-wrap: balance; }
 

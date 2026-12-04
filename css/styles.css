@@ -469,9 +469,12 @@ select, .field-input {
 .log-table th.center, .log-table td.center { text-align: center; }
 .log-table tr:hover td { background: var(--panel-2); }
 .log-table .notes-cell { color: var(--ink-dim); font-size: 12.5px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Edit/Delete stay pinned to the right edge when the table scrolls sideways */
-.log-table th.actions-col, .log-table td.actions-cell {
-  position: sticky; right: 0; background: var(--panel);
+/* Edit/Delete stay pinned to the right edge when the table is too wide for the
+   screen (.is-clipped is set by fitTables() in render.js). Only then: a pinned
+   cell on every row makes Safari slow to hover and redraw long tables. */
+.log-table th.actions-col, .log-table td.actions-cell { background: var(--panel); }
+.log-table-wrap.is-clipped .log-table th.actions-col, .log-table-wrap.is-clipped .log-table td.actions-cell {
+  position: sticky; right: 0;
 }
 .log-table th.actions-col { z-index: 2; }
 .log-table tr:hover td.actions-cell { background: var(--panel-2); }
