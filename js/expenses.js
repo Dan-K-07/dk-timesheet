@@ -384,14 +384,14 @@ function renderExpenseForm(existing) {
   var noDay = e.frequency === "weekly" || e.frequency === "one-off";
   return '<div class="card entry-form" id="expenseForm">' +
     '<div class="form-grid">' +
-      '<div class="field"><label>Name</label><input type="text" id="x_name" value="' + escapeHtml(e.name) + '" placeholder="e.g. Car insurance"></div>' +
+      '<div class="field"><label>Name</label><input type="text" id="x_name" value="' + escapeHtml(e.name) + '" placeholder="e.g. Car insurance…"></div>' +
       '<div class="field"><label>Category</label><select id="x_category">' + catOpts + '</select></div>' +
       '<div class="field"><label>Amount (£)</label><input type="number" step="0.01" min="0" id="x_amount" value="' + escapeHtml(e.amount) + '"></div>' +
       '<div class="field"><label>How often</label><select id="x_frequency">' + freqOpts + '</select></div>' +
       '<div class="field"><label id="x_start_label">' + (e.frequency === "one-off" ? "Date paid" : "First payment") + '</label><input type="date" id="x_start" value="' + escapeHtml(e.start_date) + '"></div>' +
       '<div class="field"><label>Ends (optional)</label><input type="date" id="x_end" value="' + escapeHtml(e.end_date || "") + '"' + (e.frequency === "one-off" ? " disabled" : "") + '></div>' +
       '<div class="field"><label>Payment day (optional)</label><input type="number" min="1" max="31" step="1" id="x_day" value="' + escapeHtml(e.payment_day || "") + '" placeholder="1–31"' + (noDay ? " disabled" : "") + '></div>' +
-      '<div class="field full"><label>Notes</label><input type="text" id="x_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional"></div>' +
+      '<div class="field full"><label>Notes</label><input type="text" id="x_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
     '</div>' +
     '<div class="form-preview" id="expensePreview">' + expensePreviewText(e) + '</div>' +
     '<div class="btn-row">' +
@@ -498,9 +498,9 @@ function renderExpenses() {
       '<td class="mono date-cell">' + (next ? fmtDate(next) : "—") + '</td>' +
       '<td>' + status + '</td>' +
       '<td class="actions-cell"><div class="row-actions">' +
-        '<button class="icon-btn" data-exp-edit="' + e.id + '">Edit</button>' +
-        '<button class="icon-btn" data-exp-toggle="' + e.id + '">' + (e.active ? "Pause" : "Resume") + '</button>' +
-        '<button class="icon-btn danger" data-exp-delete="' + e.id + '">Delete</button>' +
+        '<button class="icon-btn" data-exp-edit="' + e.id + '" aria-label="Edit ' + escapeHtml(e.name) + '">Edit</button>' +
+        '<button class="icon-btn" data-exp-toggle="' + e.id + '" aria-label="' + (e.active ? "Pause " : "Resume ") + escapeHtml(e.name) + '">' + (e.active ? "Pause" : "Resume") + '</button>' +
+        '<button class="icon-btn danger" data-exp-delete="' + e.id + '" aria-label="Delete ' + escapeHtml(e.name) + '">Delete</button>' +
       '</div></td>' +
     '</tr>';
   }).join("");

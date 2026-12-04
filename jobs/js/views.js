@@ -199,6 +199,7 @@ function bound(kind, id, field, value, opts) {
     (opts.sub ? ' data-sub="' + attr(opts.sub) + '"' : "") +
     (opts.num ? ' data-num="1"' : "") + (opts.rerender ? ' data-rerender="1"' : "") +
     (opts.placeholder ? ' placeholder="' + attr(opts.placeholder) + '"' : "") +
+    (opts.label ? ' aria-label="' + attr(opts.label) + '"' : "") +
     (opts.extra || "");
   var cls = "field-input" + (opts.cls ? " " + opts.cls : "");
   if (type === "textarea") return '<textarea class="' + cls + '"' + a + ' rows="' + (opts.rows || 3) + '">' + escapeHtml(value) + '</textarea>';
@@ -209,11 +210,25 @@ function bound(kind, id, field, value, opts) {
       return '<option value="' + attr(v) + '"' + (String(v) === String(value === undefined || value === null ? "" : value) ? " selected" : "") + '>' + escapeHtml(l) + '</option>';
     }).join("") + '</select>';
   }
-  return '<input type="' + type + '" class="' + cls + '"' + a + ' value="' + attr(value) + '"' + (opts.num ? ' step="any" inputmode="decimal"' : "") + '>';
+  var extra = type === "email" ? ' autocomplete="email" spellcheck="false"' : type === "tel" ? ' autocomplete="tel"' : "";
+  return '<input type="' + type + '" class="' + cls + '"' + a + ' value="' + attr(value) + '"' + (opts.num ? ' step="any" inputmode="decimal"' : "") + extra + '>';
 }
+/* The label is tied to the box inside, so tapping the label puts the cursor
+   in the box (and screen readers read it out). Boxes without an id get one. */
 function field(label, inner, cls) {
-  return '<div class="field' + (cls ? " " + cls : "") + '"><label>' + escapeHtml(label) + '</label>' + inner + '</div>';
+  var forId = "";
+  var m = /<(input|select|textarea)\b[^>]*>/.exec(inner);
+  if (m && !/type="(checkbox|radio|hidden|file)"/.test(m[0])) {
+    var idm = /\sid="([^"]+)"/.exec(m[0]);
+    if (idm) forId = idm[1];
+    else {
+      forId = "fld" + (++field.n);
+      inner = inner.slice(0, m.index) + m[0].replace(/^<(\w+)/, '<$1 id="' + forId + '"') + inner.slice(m.index + m[0].length);
+    }
+  }
+  return '<div class="field' + (cls ? " " + cls : "") + '"><label' + (forId ? ' for="' + forId + '"' : "") + '>' + escapeHtml(label) + '</label>' + inner + '</div>';
 }
+field.n = 0;
 function btn(label, action, opts) {
   opts = opts || {};
   return '<button type="button" class="btn ' + (opts.cls || "") + '" data-action="' + action + '"' +
@@ -280,7 +295,8 @@ function render() {
     var t = TABS.filter(function (x) { return x.key === r.tab; })[0];
     body = pageHeader(t.label, SUBS[r.tab]) + body;
   }
-  app.innerHTML = '<div class="shell' + (state.navOpen ? " nav-open" : "") + '">' + renderSidebar() +
+  app.innerHTML = '<button type="button" class="skip-link">Skip to content</button>' +
+    '<div class="shell' + (state.navOpen ? " nav-open" : "") + '">' + renderSidebar() +
     '<div class="nav-scrim" data-action="nav-close"></div>' +
     '<main class="main">' + renderMobileBar() + '<div class="main-inner">' + body + '</div>' + renderSaveBar() + '</main>' + renderBottomNav() + '</div>';
   rememberForm();
@@ -321,8 +337,8 @@ function renderSidebar() {
         '<a class="switch-app" href="' + attr(timesheetAppUrl()) + '" title="Go to DK Timesheet">' + icon("swap") + '<span>Open Timesheet</span></a>' +
         '<div class="foot-row">' +
           '<span class="sync-pill" id="syncStatusPill" title="' + attr(state.user ? "Signed in as " + state.user.email : "Not connected") + '"><span class="sync-dot ' + state.syncStatus + '"></span><span class="sync-label">' + syncStatusLabel() + '</span></span>' +
-          '<button class="icon-only" data-action="theme" title="' + (isDarkMode() ? "Light mode" : "Dark mode") + '">' + icon(isDarkMode() ? "sun" : "moon") + '</button>' +
-          '<button class="icon-only" data-action="logout" title="Log out">' + icon("logout") + '</button>' +
+          '<button class="icon-only" data-action="theme" title="' + (isDarkMode() ? "Light mode" : "Dark mode") + '" aria-label="' + (isDarkMode() ? "Switch to light mode" : "Switch to dark mode") + '">' + icon(isDarkMode() ? "sun" : "moon") + '</button>' +
+          '<button class="icon-only" data-action="logout" title="Log out" aria-label="Log out" aria-label="Log out">' + icon("logout") + '</button>' +
         '</div>' +
       '</div>' +
     '</aside>';
@@ -398,7 +414,7 @@ function renderHome() {
     return j.status !== "Cancelled" && j.status !== "Potential" && jobEndDate(j) && jobEndDate(j) <= today && jobUninvoiced(j).total > 0;
   }).sort(function (a, b) { return jobEndDate(a) < jobEndDate(b) ? -1 : 1; });
   var actionHtml = action.length ? action.map(function (j) {
-    return '<div class="list-row link-row" data-action="open-job" data-id="' + attr(j.id) + '">' +
+    return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
       '<div class="lr-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + ' · ' + jobDateText(j) + '</div></div>' +
       '<div class="lr-end"><div class="mono">' + money(jobUninvoiced(j).total) + '</div><div class="lr-sub">not invoiced</div></div></div>';
   }).join("") : '<div class="list-empty">Nothing waiting to be invoiced.</div>';
@@ -407,13 +423,13 @@ function renderHome() {
     .sort(function (a, b) { return jobStartDate(a) < jobStartDate(b) ? -1 : 1; }).slice(0, 6);
   var upHtml = upcoming.length ? upcoming.map(function (j) {
     var days = Math.round((new Date(jobStartDate(j) + "T12:00:00") - new Date(today + "T12:00:00")) / 86400000);
-    return '<div class="list-row link-row" data-action="open-job" data-id="' + attr(j.id) + '">' +
+    return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
       '<div class="lr-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
       '<div class="lr-end"><div>' + fmtDate(jobStartDate(j)) + '</div><div class="lr-sub">' + (days <= 0 ? "On now" : days === 1 ? "Tomorrow" : days + " days away") + '</div></div></div>';
   }).join("") : '<div class="list-empty">No upcoming jobs.</div>';
 
   var unpaidHtml = unpaid.length ? unpaid.sort(function (a, b) { return (a.due || "") < (b.due || "") ? -1 : 1; }).map(function (i) {
-    return '<div class="list-row link-row" data-action="open-doc" data-id="' + attr(i.id) + '">' +
+    return '<div class="list-row link-row" tabindex="0" data-action="open-doc" data-id="' + attr(i.id) + '">' +
       '<div class="lr-main"><div class="lr-title">' + escapeHtml(i.number) + ' · ' + escapeHtml(i.client.name || "") + '</div><div class="lr-sub">Due ' + fmtDate(i.due) + '</div></div>' +
       '<div class="lr-end"><div class="mono">' + money(docTotals(i).gross) + '</div>' + docStatusTag(i) + '</div></div>';
   }).join("") : '<div class="list-empty">No unpaid invoices.</div>';
@@ -480,7 +496,7 @@ function renderJobs() {
     return '<button class="chip' + (x.key === f.key ? " active" : "") + '" data-action="job-filter" data-id="' + attr(x.key) + '">' + x.label + ' <span>' + n + '</span></button>';
   }).join("") + '</div>';
   var rows = list.map(function (j) {
-    return '<tr class="link-row" data-action="open-job" data-id="' + attr(j.id) + '">' +
+    return '<tr class="link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
       '<td class="date-cell">' + jobDateText(j) + '</td>' +
       '<td><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
       '<td>' + escapeHtml(clientName(j.clientId)) + '</td>' +
@@ -488,7 +504,7 @@ function renderJobs() {
       '<td class="num">' + money(jobNet(j)) + '</td></tr>';
   }).join("");
   return '<div class="log-toolbar">' +
-      '<input type="search" class="field-input search-input" id="jobSearch" placeholder="Search jobs, venues, clients, PO" value="' + attr(state.jobSearch) + '">' +
+      '<input type="search" class="field-input search-input" id="jobSearch" placeholder="Search jobs, venues, clients, PO…" value="' + attr(state.jobSearch) + '">' +
       '<div class="btn-row">' + btn("Import CSV", "import-jobs") + btn("Export CSV", "export-jobs") + btn("＋ New job", "new-job", { cls: "btn-primary" }) + '</div>' + jobsImportInput() +
     '</div>' + chips +
     '<div class="card log-table-wrap"><table class="log-table"><thead><tr><th>Date</th><th>Job</th><th>Client</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>' +
@@ -509,7 +525,7 @@ function renderJobPage(id) {
     var ask = dt.allDay && !s.allDayAsked && !s.defaultAllDay && !askedShown;
     if (ask) askedShown = true;
     return '<div class="cal-entry">' +
-      (i > 0 ? '<div class="cal-head"><span>Calendar Entry ' + (i + 1) + '</span><button class="icon-only btn-danger" data-action="job-date-del" data-id="' + attr(j.id) + '" data-sub="' + attr(dt.id) + '" title="Remove this entry">' + icon("bin") + '</button></div>' : "") +
+      (i > 0 ? '<div class="cal-head"><span>Calendar Entry ' + (i + 1) + '</span><button class="icon-only btn-danger" data-action="job-date-del" data-id="' + attr(j.id) + '" data-sub="' + attr(dt.id) + '" title="Remove this entry" aria-label="Remove this entry">' + icon("bin") + '</button></div>' : "") +
       '<div class="cal-grid">' +
         field("Start Date", bound("job-dates", j.id, "start", dt.start, { sub: dt.id, type: "date", rerender: true })) +
         field("End Date", bound("job-dates", j.id, "end", dt.end || dt.start, { sub: dt.id, type: "date", rerender: true })) +
@@ -519,7 +535,7 @@ function renderJobPage(id) {
       (dt.allDay ? "" : '<div class="cal-grid">' +
         field("Start Time", bound("job-dates", j.id, "startTime", dt.startTime, { sub: dt.id, type: "time" })) +
         field("End Time", bound("job-dates", j.id, "endTime", dt.endTime, { sub: dt.id, type: "time" })) + '</div>') +
-      '<div class="cal-label">' + field("Label (optional)", bound("job-dates", j.id, "label", dt.label, { sub: dt.id, placeholder: "e.g. Get in, Show day, Get out" })) + '</div>' +
+      '<div class="cal-label">' + field("Label (optional)", bound("job-dates", j.id, "label", dt.label, { sub: dt.id, placeholder: "e.g. Get in, Show day, Get out…" })) + '</div>' +
     '</div>';
   }).join("");
 
@@ -527,16 +543,16 @@ function renderJobPage(id) {
     var locked = !!it.invoiceId;
     var inv = locked ? byId(state.data.invoices, it.invoiceId) : null;
     return '<tr' + (locked ? ' class="locked"' : "") + '>' +
-      '<td>' + (locked ? escapeHtml(it.desc) + '<div class="lr-sub">' + (it.invoiceId === "old-system" ? "Invoiced in your old system" : "On " + escapeHtml(inv ? inv.number : "an invoice")) + '</div>' : bound("job-items", j.id, "desc", it.desc, { sub: it.id, placeholder: "Description" })) + '</td>' +
-      '<td class="qty-cell">' + (locked ? it.qty : bound("job-items", j.id, "qty", it.qty, { sub: it.id, num: true, cls: "num-input" })) + '</td>' +
-      '<td class="price-cell">' + (locked ? money(it.price) : bound("job-items", j.id, "price", it.price, { sub: it.id, num: true, cls: "num-input" })) + '</td>' +
+      '<td>' + (locked ? escapeHtml(it.desc) + '<div class="lr-sub">' + (it.invoiceId === "old-system" ? "Invoiced in your old system" : "On " + escapeHtml(inv ? inv.number : "an invoice")) + '</div>' : bound("job-items", j.id, "desc", it.desc, { label: "Description", sub: it.id, placeholder: "Description…" })) + '</td>' +
+      '<td class="qty-cell">' + (locked ? it.qty : bound("job-items", j.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
+      '<td class="price-cell">' + (locked ? money(it.price) : bound("job-items", j.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
       '<td class="num" data-line-total="' + attr(it.id) + '">' + money(lineNet(it)) + '</td>' +
       '<td class="actions-cell">' + (locked ? "" : '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-item-del" data-id="' + attr(j.id) + '" data-sub="' + attr(it.id) + '" title="Remove line">✕</button>') + '</td></tr>';
   }).join("");
 
   var todos = (j.todos || []).map(function (t) {
     return '<div class="todo-row' + (t.done ? " done" : "") + '">' + bound("job-todos", j.id, "done", t.done, { sub: t.id, type: "checkbox", rerender: true }) +
-      bound("job-todos", j.id, "text", t.text, { sub: t.id, placeholder: "To-do" }) +
+      bound("job-todos", j.id, "text", t.text, { label: "To-do", sub: t.id, placeholder: "To-do…" }) +
       '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-todo-del" data-id="' + attr(j.id) + '" data-sub="' + attr(t.id) + '">✕</button></div>';
   }).join("");
 
@@ -546,10 +562,10 @@ function renderJobPage(id) {
 
   var main = '<div class="card job-card">' +
       '<div class="form-grid">' +
-        field("Job title", bound("job", j.id, "title", j.title, { placeholder: "e.g. Fireworks - Ditton Manor" }), "span-2") +
+        field("Job title", bound("job", j.id, "title", j.title, { placeholder: "e.g. Fireworks - Ditton Manor…" }), "span-2") +
         field("Client", bound("job", j.id, "clientId", j.clientId, { type: "select", options: clientOptions(true), rerender: true })) +
         field("Status", bound("job", j.id, "status", j.status, { type: "select", options: JOB_STATUSES, rerender: true })) +
-        field("Venue / location", '<div class="place-wrap">' + bound("job", j.id, "venue", j.venue, { placeholder: "Start typing a venue, address or postcode", extra: ' autocomplete="off" data-place-lookup="1"' }) + '<div class="place-list"></div></div>', "span-2") +
+        field("Venue / location", '<div class="place-wrap">' + bound("job", j.id, "venue", j.venue, { placeholder: "Start typing a venue, address or postcode…", extra: ' autocomplete="off" data-place-lookup="1"' }) + '<div class="place-list"></div></div>', "span-2") +
         // Before a client is chosen this lists every project (with its client); picking one fills in the client.
         field("Project", bound("job", j.id, "projectId", j.projectId || "", { type: "select", rerender: true,
           options: [{ value: "", label: "— Not in a project —" }].concat(state.data.projects.filter(function (p) { return !j.clientId || p.clientId === j.clientId; })
@@ -581,7 +597,7 @@ function renderJobPage(id) {
         (un.mileage.length ? " · " + un.mileage.length + " rechargeable trip" + (un.mileage.length === 1 ? "" : "s") : "") + '</div>' +
       '<div class="btn-row side-btns">' + btn("Create invoice", "job-invoice", { id: j.id, cls: "btn-primary", disabled: un.total <= 0 && !un.items.length }) + btn("Create quote", "job-quote", { id: j.id }) + '</div>' +
       (docs.length ? '<div class="side-docs">' + docs.map(function (dc) {
-        return '<div class="list-row link-row compact" data-action="open-doc" data-id="' + attr(dc.id) + '"><div class="lr-main"><div class="lr-title">' + escapeHtml(dc.number) + '</div><div class="lr-sub">' + fmtDate(dc.date) + '</div></div><div class="lr-end"><div class="mono">' + money(docTotals(dc).gross) + '</div>' + docStatusTag(dc) + '</div></div>';
+        return '<div class="list-row link-row compact" tabindex="0" data-action="open-doc" data-id="' + attr(dc.id) + '"><div class="lr-main"><div class="lr-title">' + escapeHtml(dc.number) + '</div><div class="lr-sub">' + fmtDate(dc.date) + '</div></div><div class="lr-end"><div class="mono">' + money(docTotals(dc).gross) + '</div>' + docStatusTag(dc) + '</div></div>';
       }).join("") + '</div>' : "") +
     '</div>' +
     '<div class="card side-card"><div class="side-title">Client</div>' +
@@ -601,7 +617,7 @@ function renderJobPage(id) {
             '<div class="lr-sub">' + journeyDates(m) + ' · ' + tripMiles(m) + ' mi · ' + (m.trip === "return" ? "return" : "one way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</div></div>' +
             '<span class="mono">' + money(value ? value.value : 0) + '</span></div>' +
           '<div class="btn-row journey-btns">' + (added ? '<span class="tag ds-paid">' + (m.invoiceId ? "Invoiced" : "Added") + '</span>' : btn("＋ Add to Items", "mile-add-item", { id: m.id, cls: "btn-sm btn-primary" })) +
-            btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete">' + icon("bin") + '</button></div></div>';
+            btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete journey" aria-label="Delete journey">' + icon("bin") + '</button></div></div>';
       }).join("") + '<div class="journey-total">Total: <b>' + round2(miles.reduce(function (s, m) { return s + tripMiles(m); }, 0)) + ' mi</b></div>'
         : '<div class="lr-sub">No journeys linked yet.</div>') + '</div>' +
     '<div class="card side-card"><div class="side-head"><span class="side-title">Expenses</span>' + btn("＋ Add", "new-expense", { id: j.id, cls: "btn-sm" }) + '</div>' +

@@ -14,7 +14,8 @@ function render() {
   // Swapping the page out blurs the focused box, which fires its change
   // handler; render.busy tells those handlers not to touch the old page.
   render.busy = true;
-  try { app.innerHTML = '<div class="shell' + (state.navOpen ? " nav-open" : "") + '">' + renderSidebar() +
+  try { app.innerHTML = '<button type="button" class="skip-link">Skip to content</button>' +
+    '<div class="shell' + (state.navOpen ? " nav-open" : "") + '">' + renderSidebar() +
     '<div class="nav-scrim" id="navScrim"></div>' +
     '<main class="main">' + renderMobileBar() + '<div class="main-inner">' +
       '<div class="page-header"><div><h1 class="page-h1">' + t.label + '</h1><div class="page-sub">' + t.sub + '</div></div></div>' +
@@ -117,8 +118,8 @@ function renderSidebar() {
         '<a class="switch-app" href="' + escapeHtml(jobsAppUrl()) + '" title="Go to DK Jobs">' + navIcon("swap") + '<span>Open Jobs</span></a>' +
         '<div class="foot-row">' +
           '<span class="sync-pill" id="syncStatusPill" title="' + escapeHtml(state.user ? "Signed in as " + state.user.email : "Not connected") + '"><span class="sync-dot ' + state.syncStatus + '"></span><span class="sync-label">' + syncStatusLabel() + '</span></span>' +
-          '<button class="icon-only" id="themeToggle" title="' + (isDarkMode() ? "Light mode" : "Dark mode") + '">' + navIcon(isDarkMode() ? "sun" : "moon") + '</button>' +
-          '<button class="icon-only" id="logoutBtn" title="Log out">' + navIcon("logout") + '</button>' +
+          '<button class="icon-only" id="themeToggle" title="' + (isDarkMode() ? "Light mode" : "Dark mode") + '" aria-label="' + (isDarkMode() ? "Switch to light mode" : "Switch to dark mode") + '">' + navIcon(isDarkMode() ? "sun" : "moon") + '</button>' +
+          '<button class="icon-only" id="logoutBtn" title="Log out" aria-label="Log out">' + navIcon("logout") + '</button>' +
         '</div>' +
       '</div>' +
     '</aside>';
@@ -164,8 +165,8 @@ function renderDocRow(doc) {
       '<div class="doc-meta">' + dateLabel + ' &middot; ' + formatBytes(doc.size_bytes) + ' &middot; added ' + (uploadedDate ? fmtDate(uploadedDate) : "") + '</div>' +
     '</div>' +
     '<div class="doc-actions">' +
-      '<a class="icon-btn" href="' + url + '" target="_blank" rel="noopener">View</a>' +
-      '<button class="icon-btn danger" data-doc-delete="' + doc.id + '">Delete</button>' +
+      '<a class="icon-btn" href="' + url + '" target="_blank" rel="noopener" aria-label="View ' + escapeHtml(doc.filename) + '">View</a>' +
+      '<button class="icon-btn danger" data-doc-delete="' + doc.id + '" aria-label="Delete ' + escapeHtml(doc.filename) + '">Delete</button>' +
     '</div>' +
   '</div>';
 }
@@ -191,7 +192,7 @@ function renderDocuments() {
     '<div class="form-grid">' +
       '<div class="field full"><label>File</label><input type="file" id="docFile"></div>' +
       '<div class="field"><label>Link to a date (optional)</label><input type="date" id="docDate"></div>' +
-      '<div class="field"><label>Label (optional)</label><input type="text" id="docLabel" placeholder="e.g. Fuel receipt"></div>' +
+      '<div class="field"><label>Label (optional)</label><input type="text" id="docLabel" placeholder="e.g. Fuel receipt…"></div>' +
     '</div>' +
     '<div class="btn-row"><button class="btn btn-primary" id="docUploadBtn"' + (state.docUploading ? " disabled" : "") + '>' + (state.docUploading ? "Uploading\u2026" : "Upload") + '</button></div>' +
   '</div>';
@@ -541,7 +542,7 @@ function renderRow(e) {
   var docCount = docsForDate(e.date).length;
   var docBadge = docCount > 0 ? ' <button class="doc-badge" data-goto-docs="' + e.date + '">\uD83D\uDCCE ' + docCount + '</button>' : '';
   return '<tr data-id="' + e.id + '">' +
-    '<td><input type="checkbox" class="row-check" data-id="' + e.id + '"' + (isSelected(e.id) ? " checked" : "") + '></td>' +
+    '<td><input type="checkbox" class="row-check" data-id="' + e.id + '" aria-label="Select entry on ' + fmtDate(e.date) + '"' + (isSelected(e.id) ? " checked" : "") + '></td>' +
     '<td class="mono date-cell">' + fmtDate(e.date) + docBadge + '</td>' +
     '<td class="mono">' + (e.start || "\u2014") + '</td>' +
     '<td class="mono">' + (e.end || "\u2014") + '</td>' +
@@ -553,9 +554,9 @@ function renderRow(e) {
     '<td>' + typeTag + '</td>' +
     '<td class="notes-cell" title="' + escapeHtml(e.notes || "") + '">' + escapeHtml(e.notes || "") + '</td>' +
     '<td class="actions-cell"><div class="row-actions">' +
-      '<button class="icon-btn" data-edit="' + e.id + '" title="Edit">Edit</button>' +
-      '<button class="icon-btn" data-copy="' + e.id + '" title="Copy this shift to other days">Copy</button>' +
-      '<button class="icon-btn danger" data-delete="' + e.id + '" title="Delete">Delete</button>' +
+      '<button class="icon-btn" data-edit="' + e.id + '" title="Edit" aria-label="Edit entry on ' + fmtDate(e.date) + '">Edit</button>' +
+      '<button class="icon-btn" data-copy="' + e.id + '" title="Copy this shift to other days" aria-label="Copy entry on ' + fmtDate(e.date) + ' to other days">Copy</button>' +
+      '<button class="icon-btn danger" data-delete="' + e.id + '" title="Delete" aria-label="Delete entry on ' + fmtDate(e.date) + '">Delete</button>' +
     '</div></td>' +
   '</tr>';
 }
@@ -576,7 +577,7 @@ function renderEntryForm(existing) {
       '<div class="field"><label>Break (hrs)</label><input type="number" step="0.25" min="0" class="field-input" id="f_break" value="' + escapeHtml(e.breakHrs) + '"></div>' +
       '<div class="field"><label>Rate (\u00A3/hr)</label><input type="number" step="0.01" min="0" class="field-input" id="f_rate" value="' + escapeHtml(e.rate) + '"></div>' +
       '<div class="field"><label>Type</label><select id="f_type" class="field-input">' + typeOptionsHtml(e.type) + '</select></div>' +
-      '<div class="field full"><label>Notes</label><input type="text" class="field-input" id="f_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional"></div>' +
+      '<div class="field full"><label>Notes</label><input type="text" class="field-input" id="f_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
       // Shown when the shift goes over your normal day (see updateToilRow in events.js).
       '<div class="field full toil-field" id="toilRow" hidden><label>Overtime</label>' +
         '<div class="toil-line"><span id="toilInfo"></span>' +
