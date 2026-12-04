@@ -70,13 +70,13 @@ function openExpense(e, opts) {
         '<input type="file" id="rcptFile" accept="image/*,application/pdf" hidden></div>' +
       '<div class="j-grid3">' +
         field("Date", '<input type="date" class="field-input" id="xDate" value="' + attr(e.date) + '">') +
-        field("Merchant / supplier", '<input class="field-input" id="xMerchant" value="' + attr(e.merchant) + '" placeholder="e.g. Screwfix" list="merchantList">') +
+        field("Merchant / supplier", '<input class="field-input" id="xMerchant" value="' + attr(e.merchant) + '" placeholder="e.g. Screwfix…" list="merchantList">') +
         field("Total (GBP)", '<input class="field-input" id="xAmount" inputmode="decimal" value="' + attr(e.amount) + '" placeholder="0.00">' +
           '<div class="lr-sub hint">Use a minus amount for a refund or credit.</div>') +
       '</div>' +
       '<div class="j-grid3">' +
         field("Category", '<select class="field-input" id="xCategory">' + opt(cats, e.category) + '</select>') +
-        field("Description", '<input class="field-input" id="xDesc" value="' + attr(e.desc) + '" placeholder="What was it for?">') +
+        field("Description", '<input class="field-input" id="xDesc" value="' + attr(e.desc) + '" placeholder="What was it for…">') +
         field("Link to job (optional)", '<select class="field-input" id="xJob">' + opt(jobOptions("No job"), e.jobId) + '</select>') +
       '</div>' +
       (vatOn() ? '<div class="j-grid3">' + field("VAT included (£)", '<input class="field-input" id="xVat" inputmode="decimal" value="' + attr(e.vat) + '" placeholder="0.00">') + '</div>' : "") +
@@ -111,7 +111,7 @@ function openExpense(e, opts) {
     var note = R.file ? '<span class="lr-sub">Saved with the expense when you\'re back online</span>' : "";
     box.innerHTML = '<div class="rcpt-box">' + icon("file") + '<div><b>' + (R.file ? "Receipt attached" : "Receipt uploaded") + '</b>' +
       '<div class="rcpt-links">' + (R.file ? "" : '<button type="button" class="link-add" id="rcptView">View →</button>') + note + '</div></div>' +
-      '<button type="button" class="icon-only" id="rcptRemove" title="Remove receipt">✕</button></div>';
+      '<button type="button" class="icon-only" id="rcptRemove" title="Remove receipt" aria-label="Remove receipt">✕</button></div>';
     if ($("rcptView")) $("rcptView").addEventListener("click", function () {
       var p = R.newPath || R.path;
       (p ? receiptSignedUrl(p) : Promise.resolve(R.url)).then(function (u) { window.open(u, "_blank", "noopener"); });
@@ -203,7 +203,7 @@ function openSubscription(sub) {
   showModal({
     title: editing ? "Edit Subscription" : "Add Subscription",
     body: '<div class="modal-form exp-form">' +
-      field("Subscription name", '<input class="field-input" id="sName" value="' + attr(sub.name) + '" placeholder="e.g. Adobe Creative Cloud">') +
+      field("Subscription name", '<input class="field-input" id="sName" value="' + attr(sub.name) + '" placeholder="e.g. Adobe Creative Cloud…">') +
       '<div class="j-grid2">' +
         field("Amount (£)", '<input class="field-input" id="sAmount" inputmode="decimal" value="' + attr(sub.amount) + '" placeholder="0.00">') +
         field("Frequency", '<select class="field-input" id="sFreq"><option value="monthly"' + (sub.frequency !== "annual" ? " selected" : "") + '>Monthly</option><option value="annual"' + (sub.frequency === "annual" ? " selected" : "") + '>Annual</option></select>') +

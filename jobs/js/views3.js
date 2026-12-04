@@ -27,7 +27,7 @@ function renderExpenses() {
   var annual = round2(active.filter(function (x) { return x.frequency === "annual"; }).reduce(function (s, x) { return s + num(x.amount); }, 0));
   state.subsOpen = state.subsOpen === undefined ? false : state.subsOpen;
 
-  var subsCard = '<div class="card subs-card"><div class="subs-head" data-action="subs-toggle">' +
+  var subsCard = '<div class="card subs-card"><div class="subs-head" role="button" tabindex="0" aria-expanded="' + (state.subsOpen ? "true" : "false") + '" data-action="subs-toggle">' +
       '<div><span class="cap-title">Subscriptions</span> <span class="tag ds-sent">' + active.length + ' active</span><div class="lr-sub">Regular costs that log themselves each month or year</div></div>' +
       '<div class="btn-row">' + icon("chevron", "chev" + (state.subsOpen ? " open" : "")) + btn("＋ Add", "sub-add", { cls: "btn-sm btn-primary" }) + '</div></div>' +
     (state.subsOpen ? (subs.length ? subs.map(function (x) {
@@ -75,9 +75,9 @@ function renderExpenses() {
           (e.receiptPath || e.receiptUrl ? '<div><button class="link-add rcpt-link" data-action="exp-receipt" data-id="' + attr(e.id) + '">' + icon("file") + ' Receipt</button></div>' : '<div class="lr-sub no-rcpt">no receipt</div>') + '</td>' +
         '<td>' + inv + '</td>' +
         '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "exp-edit", { id: e.id, cls: "btn-sm" }) +
-          '<button class="icon-only btn-danger" data-action="exp-del" data-id="' + attr(e.id) + '" title="Delete">' + icon("bin") + '</button></div></td></tr>';
+          '<button class="icon-only btn-danger" data-action="exp-del" data-id="' + attr(e.id) + '" title="Delete expense" aria-label="Delete expense">' + icon("bin") + '</button></div></td></tr>';
     }).join("") || (open ? '<tr><td colspan="8" class="list-empty">No expenses match.</td></tr>' : "");
-    return '<tbody><tr class="fy-row" data-action="exp-year" data-id="' + y + '"><td colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
+    return '<tbody><tr class="fy-row" tabindex="0" data-action="exp-year" data-id="' + y + '"><td colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
       ' <span class="lr-sub">' + list.length + ' expense' + (list.length === 1 ? "" : "s") + '</span></td><td class="num"><b>' + money(yTotal) + '</b></td><td colspan="2" class="lr-sub">' + (yBill ? money(yBill) + " to bill" : "") + '</td></tr>' + rows + '</tbody>';
   }).join("");
   return subsCard + head + stats + filters +
@@ -111,9 +111,9 @@ function renderMileage() {
         '<td><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
         '<td class="num mile-num">' + r.miles.toFixed(1) + '</td><td class="num mile-val">' + money(r.value) + '</td>' +
         '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) +
-          '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete">' + icon("bin") + '</button></div></td></tr>';
+          '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete journey" aria-label="Delete journey">' + icon("bin") + '</button></div></td></tr>';
     }).join("");
-    return '<tbody class="fy-group"><tr class="fy-row" data-action="mile-year" data-id="' + y + '"><td colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
+    return '<tbody class="fy-group"><tr class="fy-row" tabindex="0" data-action="mile-year" data-id="' + y + '"><td colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
       ' <span class="lr-sub">' + info.rows.length + ' journey' + (info.rows.length === 1 ? "" : "s") + '</span></td><td class="num mile-num">' + info.miles.toFixed(1) + '</td><td class="num mile-val">' + money(info.value) + '</td>' +
       '<td class="actions-cell">' + (info.rows.length ? btn("Export CSV", "export-mileage", { id: String(y), cls: "btn-sm btn-ghost" }) : "") + '</td></tr>' + rows + '</tbody>';
   }).join("");
@@ -184,7 +184,7 @@ function renderSettings() {
     return '<div class="card settings-card"><div class="settings-title">' + title + '</div>' + (help ? '<p class="settings-help">' + help + '</p>' : "") + inner + '</div>';
   };
   var business = sec("Your business", "Shown at the top of your quotes and invoices.", '<div class="form-grid">' +
-      field("Business / trading name", bound(id, id, "businessName", s.businessName, { placeholder: "e.g. DK Event Services" }), "span-2") +
+      field("Business / trading name", bound(id, id, "businessName", s.businessName, { placeholder: "e.g. DK Event Services…" }), "span-2") +
       field("Your name", bound(id, id, "yourName", s.yourName)) +
       field("Phone", bound(id, id, "phone", s.phone, { type: "tel" })) +
       field("Email", bound(id, id, "email", s.email, { type: "email" }), "span-2") +
@@ -217,7 +217,7 @@ function renderSettings() {
       (s.vatRegistered ? field("VAT number", bound(id, id, "vatNumber", s.vatNumber)) + field("VAT rate %", bound(id, id, "vatRate", s.vatRate, { num: true, type: "number" })) : "") +
     '</div>');
   var mileage = sec("Mileage", "HMRC rates for cars and vans: 55p a mile for the first 10,000 business miles in a tax year from 6 April 2026 (45p before), then 25p.", '<div class="form-grid">' +
-      field("Usual starting point", bound(id, id, "homeAddress", s.homeAddress, { placeholder: "Your home postcode" }), "span-2") +
+      field("Usual starting point", bound(id, id, "homeAddress", s.homeAddress, { placeholder: "Your home postcode…" }), "span-2") +
       field("Threshold (miles a tax year)", bound(id, id, "mileageThreshold", s.mileageThreshold, { num: true, type: "number" }), "span-2") +
       field("Rate up to threshold (£/mile)", bound(id, id, "mileageRateHigh", s.mileageRateHigh, { num: true })) +
       field("Rate after threshold (£/mile)", bound(id, id, "mileageRateLow", s.mileageRateLow, { num: true })) +

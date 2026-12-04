@@ -118,6 +118,26 @@ function escapeHtml(s) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
 }
+/* Phone browser bar colour follows the page background (light or dark). */
+function syncThemeColor() {
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (!m || !document.body) return;
+  var bg = getComputedStyle(document.body).getPropertyValue("--bg").trim();
+  if (bg) m.setAttribute("content", bg);
+}
+if (window.matchMedia) {
+  var themeMq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (themeMq.addEventListener) themeMq.addEventListener("change", syncThemeColor);
+}
+/* "Skip to content" (first thing you reach with Tab): jumps past the menu. */
+document.addEventListener("click", function (ev) {
+  if (!ev.target.closest || !ev.target.closest(".skip-link")) return;
+  var main = document.querySelector("main");
+  if (!main) return;
+  main.setAttribute("tabindex", "-1");
+  main.focus();
+});
+
 function toast(msg) {
   var t = document.getElementById("toast");
   t.textContent = msg;

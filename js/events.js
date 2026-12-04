@@ -428,6 +428,7 @@ function toggleTheme() {
   document.documentElement.setAttribute("data-theme", next);
   try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
   render();
+  syncThemeColor();
 }
 
 /* ============ File import wiring ============ */

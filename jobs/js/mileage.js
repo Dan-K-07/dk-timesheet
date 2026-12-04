@@ -218,15 +218,15 @@ function openJourney(m, jobId) {
       '<div class="j-grid3">' +
         field("Date", '<input type="date" class="field-input" id="jDate" value="' + attr(m.date) + '">') +
         field("End date", '<input type="date" class="field-input" id="jEnd" value="' + attr(m.endDate || m.date) + '">') +
-        field("Description", '<input class="field-input" id="jDesc" value="' + attr(m.desc) + '" placeholder="e.g. Get out">') +
+        field("Description", '<input class="field-input" id="jDesc" value="' + attr(m.desc) + '" placeholder="e.g. Get out…">') +
       '</div>' +
       '<div class="j-grid2">' +
-        field("Start location", '<div class="place-wrap"><input class="field-input" id="jFrom" autocomplete="off" value="' + attr(m.from) + '" placeholder="Postcode or place"><div class="place-list" id="jFromList"></div></div>') +
-        field("End location", '<div class="place-wrap"><input class="field-input" id="jTo" autocomplete="off" value="' + attr(m.to) + '" placeholder="Postcode, venue or address"><div class="place-list" id="jToList"></div></div>') +
+        field("Start location", '<div class="place-wrap"><input class="field-input" id="jFrom" autocomplete="off" value="' + attr(m.from) + '" placeholder="Postcode or place…"><div class="place-list" id="jFromList"></div></div>') +
+        field("End location", '<div class="place-wrap"><input class="field-input" id="jTo" autocomplete="off" value="' + attr(m.to) + '" placeholder="Postcode, venue or address…"><div class="place-list" id="jToList"></div></div>') +
       '</div>' +
       '<div class="j-grid3">' +
         field("Miles (one-way)", '<div class="miles-wrap"><input class="field-input" id="jMiles" inputmode="decimal" value="' + attr(m.miles || "") + '" placeholder="0.0">' +
-          '<button type="button" class="icon-only" id="jCalc" title="Work out the distance">' + icon("refresh") + '</button></div>') +
+          '<button type="button" class="icon-only" id="jCalc" title="Work out the distance" aria-label="Work out the distance">' + icon("refresh") + '</button></div>') +
         field("Trips", '<input class="field-input" id="jTrips" type="number" min="1" step="1" value="' + attr(m.trips || 1) + '">') +
         field("Return?", '<button type="button" class="btn ret-btn' + (ret ? " on" : "") + '" id="jReturn">' + (ret ? "Yes - Return" : "No - One way") + '</button>') +
       '</div>' +

@@ -306,8 +306,8 @@ function buildStatementPdf(c, st) {
   var fit = function (text, w) {
     text = pdfText(text);
     if (pdf.getTextWidth(text) <= w) return text;
-    while (text.length > 1 && pdf.getTextWidth(text + "...") > w) text = text.slice(0, -1);
-    return text.trim() + "...";
+    while (text.length > 1 && pdf.getTextWidth(text + "\u2026") > w) text = text.slice(0, -1);
+    return text.trim() + "\u2026";
   };
   var widest = function (head, values) {
     font(HEAD, "bold"); var w = pdf.getTextWidth(head);

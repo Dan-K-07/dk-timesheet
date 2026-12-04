@@ -641,8 +641,8 @@ var ACTIONS = {
       body: '<div class="modal-form">' +
         field("Company / client name", '<input class="field-input" id="ncName">') +
         field("Contact name", '<input class="field-input" id="ncContact">') +
-        field("Email (invoices go here)", '<input type="email" class="field-input" id="ncEmail">') +
-        field("Phone", '<input type="tel" class="field-input" id="ncPhone">') + '</div>',
+        field("Email (invoices go here)", '<input type="email" class="field-input" id="ncEmail" name="email" autocomplete="email" spellcheck="false">') +
+        field("Phone", '<input type="tel" class="field-input" id="ncPhone" name="phone" autocomplete="tel">') + '</div>',
       focus: "#ncName",
       buttons: [
         { label: "Add client", cls: "modal-primary", run: function () {
@@ -728,7 +728,7 @@ var ACTIONS = {
           (paid ? "They're left in credit, to use against a future invoice." : "They only need to pay " + money(Math.max(0, invoiceOwed(inv) - t.gross)) + " on " + escapeHtml(inv.number) + ".") + '</span></span></label>' +
         '<label class="settle-opt' + (paid ? "" : " disabled") + '"><input type="radio" name="settle" value="refund"' + (paid ? "" : " disabled") + '> <span><b>Refund it to them</b><span class="lr-sub">' +
           (paid ? "You pay the money back." : "Only for invoices that have been paid.") + '</span></span></label>' +
-        '<div class="field" id="refundWrap" hidden><label>Date refunded (DD/MM/YYYY) \u2014 leave blank if not refunded yet</label><input class="field-input" id="refundDate" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY"></div>' +
+        '<div class="field" id="refundWrap" hidden><label for="refundDate">Date refunded (DD/MM/YYYY) \u2014 leave blank if not refunded yet</label><input class="field-input" id="refundDate" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY"></div>' +
       '</div>',
       buttons: [
         { label: "Issue credit note", cls: "modal-primary", run: function () {
@@ -988,7 +988,14 @@ document.addEventListener("keydown", function (ev) {
     if (hasChanges()) { if (document.activeElement) document.activeElement.blur(); saveAll().then(function (ok) { if (ok) render(); }); }
     return;
   }
-  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("tr.link-row, div.link-row")) { ev.preventDefault(); ev.target.click(); }
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".link-row, .fy-row, .subs-head")) {
+    ev.preventDefault();
+    var act = ev.target.getAttribute("data-action"), rid = ev.target.getAttribute("data-id");
+    ev.target.click();
+    // Opening/closing a section redraws the page: keep the keyboard on the same row.
+    var again = document.querySelector('[data-action="' + act + '"]' + (rid ? '[data-id="' + rid + '"]' : ""));
+    if (again && again.focus) again.focus();
+  }
 });
 
 /* Logo: shrunk to fit so it doesn't bloat your saved data. */

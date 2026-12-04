@@ -20,7 +20,7 @@ function renderClients() {
   if (!list.length) return emptyBlock("No clients yet", "Add the companies you work for. Their details go on your quotes and invoices.", btn("Add client", "new-client", { cls: "btn-primary" }));
   var rows = list.map(function (c) {
     var st = clientStats(c.id);
-    return '<tr class="link-row" data-action="open-client" data-id="' + attr(c.id) + '">' +
+    return '<tr class="link-row" tabindex="0" data-action="open-client" data-id="' + attr(c.id) + '">' +
       '<td><div class="lr-title">' + escapeHtml(c.name || "(no name)") + '</div><div class="lr-sub">' + escapeHtml(c.contact || "") + '</div></td>' +
       '<td>' + escapeHtml(c.email || "") + '</td>' +
       '<td class="num">' + st.jobs.length + '</td>' +
@@ -47,11 +47,11 @@ function renderClientPage(id) {
   if (state.clientEditing) {
     var contacts = (c.contacts || []).map(function (k) {
       return '<div class="contact-edit">' +
-        bound("client-contacts", c.id, "name", k.name, { sub: k.id, placeholder: "Name" }) +
-        bound("client-contacts", c.id, "role", k.role, { sub: k.id, placeholder: "Role, e.g. Head of Sound" }) +
-        bound("client-contacts", c.id, "email", k.email, { sub: k.id, placeholder: "Email", type: "email" }) +
-        bound("client-contacts", c.id, "phone", k.phone, { sub: k.id, placeholder: "Phone", type: "tel" }) +
-        '<button class="icon-only btn-danger" data-action="contact-del" data-id="' + attr(c.id) + '" data-sub="' + attr(k.id) + '" title="Remove contact">' + icon("bin") + '</button></div>';
+        bound("client-contacts", c.id, "name", k.name, { label: "Contact name", sub: k.id, placeholder: "Name…" }) +
+        bound("client-contacts", c.id, "role", k.role, { label: "Contact role", sub: k.id, placeholder: "Role, e.g. Head of Sound…" }) +
+        bound("client-contacts", c.id, "email", k.email, { label: "Contact email", sub: k.id, placeholder: "Email…", type: "email" }) +
+        bound("client-contacts", c.id, "phone", k.phone, { label: "Contact phone", sub: k.id, placeholder: "Phone…", type: "tel" }) +
+        '<button class="icon-only btn-danger" data-action="contact-del" data-id="' + attr(c.id) + '" data-sub="' + attr(k.id) + '" title="Remove contact" aria-label="Remove contact">' + icon("bin") + '</button></div>';
     }).join("");
     details = '<div class="card client-card"><div class="client-cols"><div><div class="cap-title">Client details</div><div class="form-grid client-form">' +
         field("Company / client name", bound("client", c.id, "name", c.name), "full") +
@@ -102,8 +102,8 @@ function renderProjects(c) {
   var projects = state.data.projects.filter(function (p) { return p.clientId === c.id; });
   var jobs = state.data.jobs.filter(function (j) { return j.clientId === c.id; })
     .sort(function (a, b) { return (jobStartDate(b) || "") < (jobStartDate(a) || "") ? -1 : 1; });
-  var naming = state.projectNaming ? '<div class="project-new"><input class="field-input" id="projectName" data-id="' + attr(c.id) + '" placeholder="Project name, e.g. Monthly matches" autocomplete="off">' +
-    btn("Create", "project-create", { id: c.id, cls: "btn-primary" }) + '<button class="icon-only" data-action="project-cancel" title="Cancel">✕</button></div>' : "";
+  var naming = state.projectNaming ? '<div class="project-new"><input class="field-input" id="projectName" data-id="' + attr(c.id) + '" placeholder="Project name, e.g. Monthly matches…" autocomplete="off">' +
+    btn("Create", "project-create", { id: c.id, cls: "btn-primary" }) + '<button class="icon-only" data-action="project-cancel" title="Cancel" aria-label="Cancel">✕</button></div>' : "";
   var cards = projects.map(function (p) {
     var mine = projectJobs(p), open = !!state.projectOpen[p.id];
     var toBill = round2(mine.reduce(function (s, j) { return s + jobUninvoiced(j).total; }, 0));
@@ -222,8 +222,8 @@ function renderPrices() {
   var list = state.data.products;
   var rows = list.map(function (p) {
     return '<tr' + (p.active === false ? ' class="muted-row"' : "") + '>' +
-      '<td>' + bound("product", p.id, "name", p.name, { placeholder: "e.g. Day rate (10 hrs)" }) + '</td>' +
-      '<td>' + bound("product", p.id, "desc", p.desc, { placeholder: "Optional note" }) + '</td>' +
+      '<td>' + bound("product", p.id, "name", p.name, { label: "Product name", placeholder: "e.g. Day rate (10 hrs)…" }) + '</td>' +
+      '<td>' + bound("product", p.id, "desc", p.desc, { label: "Product note", placeholder: "Optional note…" }) + '</td>' +
       '<td class="qty-cell">' + bound("product", p.id, "qty", p.qty, { num: true, cls: "num-input" }) + '</td>' +
       '<td class="price-cell">' + bound("product", p.id, "price", p.price, { num: true, cls: "num-input" }) + '</td>' +
       '<td class="center">' + bound("product", p.id, "active", p.active !== false, { type: "checkbox", rerender: true }) + '</td>' +
@@ -317,9 +317,9 @@ function renderDocPage(id) {
   var editor = "";
   if (draft) {
     var items = d.items.map(function (it) {
-      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { sub: it.id, rerender: true }) + '</td>' +
-        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
+        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
         '<td class="actions-cell"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">✕</button></td></tr>';
     }).join("");
     editor = '<div class="card job-card no-print"><div class="settings-title">Edit ' + (isInv ? "invoice" : "quote") + '</div>' +
@@ -382,9 +382,9 @@ function renderCreditPage(d) {
   var editor = "";
   if (draft) {
     var items = d.items.map(function (it) {
-      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { sub: it.id, rerender: true }) + '</td>' +
-        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
+        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
         '<td class="actions-cell"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">\u2715</button></td></tr>';
     }).join("");
     editor = '<div class="card job-card no-print"><div class="settings-title">Edit credit note</div>' +

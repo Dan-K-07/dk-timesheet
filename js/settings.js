@@ -286,7 +286,7 @@ function renderCategorySettings() {
     '<p class="settings-help">Used on the Expenses tab. Renaming a category updates the expenses that use it.</p>' +
     rows +
     '<div class="category-row category-add">' +
-      '<input type="text" class="field-input" maxlength="40" id="newCategory" placeholder="New category">' +
+      '<input type="text" class="field-input" maxlength="40" id="newCategory" placeholder="New category…">' +
       '<button type="button" class="btn btn-sm" id="addCategory">Add</button>' +
     '</div>' +
   '</div>';
