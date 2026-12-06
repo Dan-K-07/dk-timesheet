@@ -52,9 +52,15 @@ function currentRecurring() {
   var today = todayIso();
   return state.expenses.filter(function (e) { return e.frequency !== "one-off" && isCurrentExpense(e, today); });
 }
+// Monthly total = only bills that go out every month (monthly, and weekly
+// as a monthly figure). Quarterly and yearly bills are left out of it, but
+// still count in the yearly total.
+function isMonthlyBill(e) { return e.frequency === "monthly" || e.frequency === "weekly"; }
 function expenseTotals() {
-  var monthly = currentRecurring().reduce(function (s, e) { return s + monthlyEquivalent(e); }, 0);
-  return { monthly: monthly, yearly: monthly * 12 };
+  var all = currentRecurring();
+  var monthly = all.filter(isMonthlyBill).reduce(function (s, e) { return s + monthlyEquivalent(e); }, 0);
+  var yearly = all.reduce(function (s, e) { return s + monthlyEquivalent(e) * 12; }, 0);
+  return { monthly: monthly, yearly: yearly, monthlyCount: all.filter(isMonthlyBill).length, otherCount: all.length - all.filter(isMonthlyBill).length };
 }
 function categoryBreakdown() {
   var map = {}, total = 0;
@@ -452,7 +458,7 @@ function renderExpenses() {
   var p = isoParts(today), monthName = MONTH_NAMES[p[1] - 1] + " " + p[0];
 
   var stats = '<div class="stat-grid">' +
-    '<div class="card stat-card"><div class="stat-label">Monthly total</div><div class="stat-value">' + fmtPay(totals.monthly) + '</div><div class="stat-sub">Regular expenses, as a monthly figure</div></div>' +
+    '<div class="card stat-card"><div class="stat-label">Monthly total</div><div class="stat-value">' + fmtPay(totals.monthly) + '</div><div class="stat-sub">' + (totals.otherCount ? "Monthly bills only \u2014 " + totals.otherCount + " yearly/quarterly not included" : "Your monthly bills") + '</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Yearly total</div><div class="stat-value">' + fmtPay(totals.yearly) + '</div><div class="stat-sub">' + currentRecurring().length + ' active regular expense' + (currentRecurring().length === 1 ? "" : "s") + '</div></div>' +
     // Counts down through the month as each payment goes out.
     '<div class="card stat-card"><div class="stat-label">Left to pay in ' + MONTH_NAMES[p[1] - 1] + '</div><div class="stat-value">' + fmtPay(dueLeft) + '</div>' +
