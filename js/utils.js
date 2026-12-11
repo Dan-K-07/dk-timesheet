@@ -151,8 +151,33 @@ function toilTotals(entries) {
   return { earned: earned, used: used, balance: earned - used };
 }
 
-function fmtHours(n) { return n === null || isNaN(n) ? "\u2014" : n.toFixed(2).replace(/\.00$/, "") ; }
-function fmtHoursFixed(n) { return n === null || isNaN(n) ? "\u2014" : n.toFixed(2); }
+// Hours shown as hh:mm: 8.5 -> "08:30", 0.5 -> "00:30", 3966.82 -> "3966:49".
+// (Hours are still stored as decimals, so pay and overtime maths don't change.)
+function fmtHours(n) {
+  if (n === null || n === undefined || n === "" || isNaN(n)) return "\u2014";
+  var mins = Math.round(Math.abs(n) * 60);
+  return (n < 0 && mins ? "\u2212" : "") + pad2(Math.floor(mins / 60)) + ":" + pad2(mins % 60);
+}
+function fmtHoursFixed(n) { return fmtHours(n); }
+// A plain number of hours, for "an 8-hour day" / "1 day = 7.5 hrs".
+function fmtHrsNum(n) { return (Math.round(n * 100) / 100).toString(); }
+// A length of time typed in a box: "00:30", "1:15", "0.5" (hours), or -
+// for breaks only - a bare number over 12 is minutes ("30" = 30 mins).
+// Returns decimal hours as a string for storing, "" if blank or not readable.
+function parseDuration(v, minutesIfBig) {
+  v = String(v === null || v === undefined ? "" : v).trim();
+  if (!v) return "";
+  var m = /^(\d+):(\d{1,2})$/.exec(v), n;
+  if (m) n = parseInt(m[1], 10) + parseInt(m[2], 10) / 60;
+  else {
+    n = parseFloat(v.replace(",", "."));
+    if (isNaN(n) || n < 0) return "";
+    if (minutesIfBig && n > 12) n = n / 60;
+  }
+  return String(Math.round(n * 10000) / 10000);
+}
+// What goes in a duration box: "00:30", or "" if nothing is set.
+function durationBox(v) { var n = parseFloat(v); return v === "" || v === null || v === undefined || isNaN(n) ? "" : fmtHours(n); }
 // "£57,166.09" - commas every three digits; a minus goes in front ("-£12.00").
 function fmtPay(n) {
   if (n === null || isNaN(n)) return "\u2014";

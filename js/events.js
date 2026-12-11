@@ -83,7 +83,7 @@ function attachEvents() {
     // TOIL can only be banked from overtime on a work day, and no more than the overtime.
     var ot = computeOvertime(vals), banked = parseFloat(vals.toilHrs);
     if (!ot || isNaN(banked) || banked <= 0) vals.toilHrs = "";
-    else if (banked > ot) { vals.toilHrs = String(ot); toast("TOIL capped at the " + fmtHours(ot) + " hours of overtime."); }
+    else if (banked > ot) { vals.toilHrs = String(ot); toast("TOIL capped at the " + fmtHours(ot) + " hrs of overtime."); }
     var existingId = saveBtn.getAttribute("data-existing-id");
     delete vals.id;
     if (vals.rate !== "") saveRate(vals.rate);
@@ -128,7 +128,7 @@ function attachEvents() {
     el.addEventListener("change", updatePreview);
   });
   bindIf("toilNone", "click", function () { document.getElementById("f_toil").value = ""; updatePreview(); });
-  bindIf("toilAll", "click", function () { document.getElementById("f_toil").value = String(computeOvertime(readFormValues())); updatePreview(); });
+  bindIf("toilAll", "click", function () { document.getElementById("f_toil").value = fmtHours(computeOvertime(readFormValues())); updatePreview(); });
   if (document.getElementById("toilRow")) updatePreview();
 
   document.querySelectorAll("[data-edit]").forEach(function (btn) {
@@ -237,7 +237,7 @@ function attachEvents() {
       { on: "bulkRate_on", input: "bulkRate", key: "rate" },
       { on: "bulkStart_on", input: "bulkStart", key: "start" },
       { on: "bulkEnd_on", input: "bulkEnd", key: "end" },
-      { on: "bulkBreak_on", input: "bulkBreak", key: "breakHrs" },
+      { on: "bulkBreak_on", input: "bulkBreak", key: "breakHrs", transform: function (v) { return parseDuration(v, true); } },
       { on: "bulkNotes_on", input: "bulkNotes", key: "notes" }
     ];
     var changes = fieldMap.filter(function (f) {
@@ -379,7 +379,7 @@ function updateToilRow(vals) {
     row.hidden = false;
     bank.hidden = true; btns.forEach(function (b) { b.hidden = true; });
     var last = split.shifts[split.shifts.length - 1];
-    document.getElementById("toilInfo").innerHTML = 'This day comes to <b>' + fmtHours(split.total) + ' hrs</b> over ' + split.shifts.length + ' shifts \u2014 <b>' + fmtHours(split.over) + ' hrs</b> over your ' + fmtHours(normalDayHours()) + '-hour day.';
+    document.getElementById("toilInfo").innerHTML = 'This day comes to <b>' + fmtHours(split.total) + ' hrs</b> over ' + split.shifts.length + ' shifts \u2014 <b>' + fmtHours(split.over) + ' hrs</b> over your ' + fmtHrsNum(normalDayHours()) + '-hour day.';
     document.getElementById("toilSplit").textContent = "The overtime goes on the day\u2019s last shift (" + (last.start || "?") + "\u2013" + (last.end || "?") + "), so bank any TOIL there.";
     return;
   }
@@ -389,10 +389,10 @@ function updateToilRow(vals) {
   var banked = Math.min(Math.max(0, parseFloat(vals.toilHrs) || 0), ot);
   var why = overtimeReason(vals);
   document.getElementById("toilInfo").innerHTML = why
-    ? why + ' — every hour is overtime: <b>' + fmtHours(ot) + ' hr' + (ot === 1 ? "" : "s") + '</b>.'
+    ? why + ' — every hour is overtime: <b>' + fmtHours(ot) + ' hrs</b>.'
     : split && split.shifts.length > 1
-    ? 'This day comes to <b>' + fmtHours(split.total) + ' hrs</b> over ' + split.shifts.length + ' shifts \u2014 <b>' + fmtHours(ot) + ' hr' + (ot === 1 ? "" : "s") + '</b> over your ' + fmtHours(normalDayHours()) + '-hour day.'
-    : '<b>' + fmtHours(ot) + ' hr' + (ot === 1 ? "" : "s") + '</b> over your ' + fmtHours(normalDayHours()) + '-hour day.';
+    ? 'This day comes to <b>' + fmtHours(split.total) + ' hrs</b> over ' + split.shifts.length + ' shifts \u2014 <b>' + fmtHours(ot) + ' hrs</b> over your ' + fmtHrsNum(normalDayHours()) + '-hour day.'
+    : '<b>' + fmtHours(ot) + ' hrs</b> over your ' + fmtHrsNum(normalDayHours()) + '-hour day.';
   document.getElementById("toilSplit").textContent = banked
     ? fmtToil(ot - banked) + " paid now, " + fmtToil(banked) + " added to your TOIL balance." + (parseFloat(vals.toilHrs) > ot ? " (Capped at the overtime.)" : "")
     : "All overtime is paid. Bank some as TOIL if you'll take it as time off instead.";

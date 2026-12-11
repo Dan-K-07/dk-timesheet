@@ -85,7 +85,7 @@ function fmtDays(hours, signed) {
 function fmtHrsDays(hours, signed) {
   var a = round2(Math.abs(hours)), sign = signed ? (hours > 0 ? "+" : hours < 0 ? "−" : "") : (hours < 0 ? "−" : "");
   var days = a / leaveDayHours();
-  return sign + fmtHours(a) + " hr" + (a === 1 ? "" : "s") + (a ? " (" + (Math.abs(days * 100 - Math.round(days * 100)) < 0.001 ? String(round2(days)) : days.toFixed(2)) + " day" + (Math.abs(days - 1) < 0.005 ? "" : "s") + ")" : "");
+  return sign + fmtHours(a) + " hrs" + (a ? " (" + (Math.abs(days * 100 - Math.round(days * 100)) < 0.001 ? String(round2(days)) : days.toFixed(2)) + " day" + (Math.abs(days - 1) < 0.005 ? "" : "s") + ")" : "");
 }
 
 /* ---- Allowance per year ---- */
@@ -165,7 +165,7 @@ function renderLeave() {
   var yearSel = '<select id="leaveYearSel" aria-label="Holiday year">' + leaveYearChoices().map(function (y) {
     return '<option value="' + y + '"' + (y === year ? " selected" : "") + '>' + y + '</option>';
   }).join("") + '</select>';
-  var toolbar = '<div class="log-toolbar"><div class="section-sub leave-year-note">Holiday year 1 Jan – 31 Dec ' + year + ' · 1 day = ' + fmtHours(leaveDayHours()) + ' hrs (from Settings)</div><div class="filters">' + yearSel + '</div></div>';
+  var toolbar = '<div class="log-toolbar"><div class="section-sub leave-year-note">Holiday year 1 Jan – 31 Dec ' + year + ' · 1 day = ' + fmtHrsNum(leaveDayHours()) + ' hrs (from Settings)</div><div class="filters">' + yearSel + '</div></div>';
 
   var allowance = '<div class="card calc-card settings-section leave-allow">' +
     '<h3 class="settings-title">Allowance for ' + year + (a.set ? "" : ' <span class="tag tag-none">not set yet</span>') + '</h3>' +
@@ -182,7 +182,7 @@ function renderLeave() {
   var totalLeftH = L.holLeftH + L.toilBalance, dayH = leaveDayHours();
   var stats = '<div class="stat-grid">' +
     '<div class="card stat-card stat-wide"><div class="stat-label">Total days off left</div><div class="stat-value' + (totalLeftH < 0 ? " toil-neg" : "") + '">' + fmtDays(totalLeftH) + '</div>' +
-      '<div class="stat-sub">Holiday left ' + fmtDays(L.holLeftH) + ' + TOIL ' + fmtDays(L.toilBalance) + ' · bank holidays not included · ' + year + ': TOIL earned ' + fmtDays(L.toil.banked) + ', used ' + fmtDays(L.toil.taken) + ' (' + fmtHours(dayH) + ' hrs = 1 day)</div></div>' +
+      '<div class="stat-sub">Holiday left ' + fmtDays(L.holLeftH) + ' + TOIL ' + fmtDays(L.toilBalance) + ' · bank holidays not included · ' + year + ': TOIL earned ' + fmtDays(L.toil.banked) + ', used ' + fmtDays(L.toil.taken) + ' (' + fmtHrsNum(dayH) + ' hrs = 1 day)</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Holiday left</div><div class="stat-value' + (L.holLeftH < 0 ? " toil-neg" : "") + '">' + fmtDays(L.holLeftH) + '</div>' +
       '<div class="stat-sub">' + fmtDays(L.hol.taken) + ' taken' + (L.hol.booked ? ' · ' + fmtDays(L.hol.booked) + ' booked' : '') + ' · of ' + fmtDays(holTotal) + '</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Bank holidays left</div><div class="stat-value' + (L.bankLeft < 0 ? " toil-neg" : "") + '">' + fmtDays(L.bankLeft * leaveDayHours()) + '</div>' +
