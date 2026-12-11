@@ -573,7 +573,7 @@ function renderBulkBar(selCount) {
     fieldRow("bulkRate", "Rate (\u00a3/hr)", '<input type="number" step="0.01" min="0" id="bulkRate" class="field-input" disabled>') +
     fieldRow("bulkStart", "Start", '<input type="time" id="bulkStart" class="field-input" disabled>') +
     fieldRow("bulkEnd", "End", '<input type="time" id="bulkEnd" class="field-input" disabled>') +
-    fieldRow("bulkBreak", "Break (hrs)", '<input type="number" step="0.25" min="0" id="bulkBreak" class="field-input" disabled>') +
+    fieldRow("bulkBreak", "Break (hh:mm)", '<input type="text" id="bulkBreak" class="field-input" autocomplete="off" placeholder="00:30" disabled>') +
     fieldRow("bulkNotes", "Notes", '<input type="text" id="bulkNotes" class="field-input" disabled>');
 
   return '<div class="card bulk-bar">' + summaryRow +
@@ -594,7 +594,7 @@ function renderRow(e) {
     '<td class="mono date-cell">' + fmtDate(e.date) + docBadge + '</td>' +
     '<td class="mono">' + (e.start || "\u2014") + '</td>' +
     '<td class="mono">' + (e.end || "\u2014") + '</td>' +
-    '<td class="num">' + (e.breakHrs === "" || e.breakHrs === undefined || e.breakHrs === null ? "\u2014" : e.breakHrs) + '</td>' +
+    '<td class="num">' + (e.breakHrs === "" || e.breakHrs === undefined || e.breakHrs === null ? "\u2014" : fmtHours(parseFloat(e.breakHrs))) + '</td>' +
     '<td class="num">' + fmtHours(hours) + '</td>' +
     '<td class="num center">' + fmtHours(hw) + (toilBanked(e) ? '<div class="toil-badge">+' + fmtHours(toilBanked(e)) + ' TOIL</div>' : '') + '</td>' +
     '<td class="num">' + (e.rate === "" || e.rate === undefined || e.rate === null || e.rate === "" ? "\u2014" : "\u00A3" + parseFloat(e.rate).toFixed(2)) + '</td>' +
@@ -622,7 +622,7 @@ function renderEntryForm(existing) {
       '<div class="field"><label>Date</label><input type="date" class="field-input" id="f_date" value="' + escapeHtml(e.date) + '"></div>' +
       '<div class="field"><label>Start</label><input type="time" class="field-input" id="f_start" value="' + escapeHtml(e.start) + '"></div>' +
       '<div class="field"><label>End</label><input type="time" class="field-input" id="f_end" value="' + escapeHtml(e.end) + '"></div>' +
-      '<div class="field"><label>Break (hrs)</label><input type="number" step="0.25" min="0" class="field-input" id="f_break" value="' + escapeHtml(e.breakHrs) + '"></div>' +
+      '<div class="field"><label>Break (hh:mm)</label><input type="text" class="field-input" id="f_break" autocomplete="off" placeholder="00:30" value="' + escapeHtml(durationBox(e.breakHrs)) + '"></div>' +
       '<div class="field"><label>Rate (\u00A3/hr)</label><input type="number" step="0.01" min="0" class="field-input" id="f_rate" value="' + escapeHtml(e.rate) + '"></div>' +
       '<div class="field"><label>Type</label><select id="f_type" class="field-input">' + typeOptionsHtml(e.type) + '</select></div>' +
       '<div class="field full"><label>Notes</label><input type="text" class="field-input" id="f_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
@@ -631,7 +631,7 @@ function renderEntryForm(existing) {
       // Shown when the shift goes over your normal day (see updateToilRow in events.js).
       '<div class="field full toil-field" id="toilRow" hidden><label>Overtime</label>' +
         '<div class="toil-line"><span id="toilInfo"></span>' +
-          '<span class="toil-bank">Bank as TOIL <input type="number" step="0.25" min="0" class="field-input" id="f_toil" value="' + escapeHtml(e.toilHrs || "") + '" placeholder="0"> hrs</span>' +
+          '<span class="toil-bank">Bank as TOIL <input type="text" class="field-input" id="f_toil" autocomplete="off" aria-label="Hours to bank as TOIL (hh:mm)" value="' + escapeHtml(durationBox(e.toilHrs)) + '" placeholder="00:00"></span>' +
           '<button type="button" class="btn btn-sm" id="toilNone">All paid</button><button type="button" class="btn btn-sm" id="toilAll">All as TOIL</button></div>' +
         '<div class="toil-split" id="toilSplit"></div></div>' +
     '</div>' +
@@ -653,7 +653,7 @@ function addDaysIso(iso, n) {
 function shiftSummary(e) {
   var bits = [fmtDate(e.date)];
   if (e.start || e.end) bits.push((e.start || "?") + "\u2013" + (e.end || "?"));
-  if (e.breakHrs !== "" && e.breakHrs !== undefined && e.breakHrs !== null) bits.push(e.breakHrs + " hr break");
+  if (e.breakHrs !== "" && e.breakHrs !== undefined && e.breakHrs !== null) bits.push(fmtHours(parseFloat(e.breakHrs)) + " break");
   if (e.type) bits.push(e.type);
   return bits.join(" \u00B7 ");
 }
@@ -703,11 +703,11 @@ function readFormValues() {
     date: document.getElementById("f_date").value,
     start: document.getElementById("f_start").value,
     end: document.getElementById("f_end").value,
-    breakHrs: document.getElementById("f_break").value,
+    breakHrs: parseDuration(document.getElementById("f_break").value, true),
     rate: document.getElementById("f_rate").value,
     type: document.getElementById("f_type").value,
     notes: document.getElementById("f_notes").value.trim(),
-    toilHrs: document.getElementById("f_toil") ? document.getElementById("f_toil").value : "",
+    toilHrs: document.getElementById("f_toil") ? parseDuration(document.getElementById("f_toil").value) : "",
     cont: readContValue()
   };
 }

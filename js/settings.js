@@ -269,7 +269,7 @@ function renderToilSettings() {
     ((t.earned || t.used) ? '<p class="settings-help toil-balance-line">TOIL balance: <b>' + fmtToil(t.balance) + '</b> (' + fmtToil(t.earned) + ' banked, ' + fmtToil(t.used) + ' taken)</p>' : '') +
   '</div>';
 }
-function fmtToil(n) { var v = Math.round(n * 100) / 100; return (v < 0 ? "\u2212" : "") + fmtHours(Math.abs(v)) + " hr" + (Math.abs(v) === 1 ? "" : "s"); }
+function fmtToil(n) { var v = Math.round(n * 100) / 100; return (v < 0 ? "\u2212" : "") + fmtHours(Math.abs(v)) + " hrs"; }
 
 function renderCategorySettings() {
   var cats = expenseCategories();
@@ -417,7 +417,7 @@ function attachSettingsEvents() {
     if (v === state.settings.dailyHours) return;
     if (isNaN(v) || v < 0 || v > 24) { toast("Enter the hours in a normal working day, 0 to 24."); ev.target.value = state.settings.dailyHours; return; }
     saveSetting("dailyHours", v);
-    toast(v ? "Overtime is anything over " + fmtHours(v) + " hours worked." : "Overtime tracking is off.");
+    toast(v ? "Overtime is anything over " + fmtHrsNum(v) + " hours worked." : "Overtime tracking is off.");
     render();
   });
   attachCategoryEvents();

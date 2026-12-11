@@ -162,11 +162,11 @@ function entryFromRow(iso, row, idx) {
   var f = {};
   if (idx.start !== -1) f.start = parseLooseTime(row[idx.start]);
   if (idx.end !== -1) f.end = parseLooseTime(row[idx.end]);
-  if (idx.brk !== -1) f.breakHrs = row[idx.brk] === "" ? "" : parseFloat(row[idx.brk]);
+  if (idx.brk !== -1) f.breakHrs = row[idx.brk] === "" ? "" : parseDuration(row[idx.brk], true); // "0.5", "00:30" or "30"
   if (idx.rate !== -1) f.rate = row[idx.rate] === "" ? "" : parseFloat(row[idx.rate]);
   if (idx.type !== -1) f.type = matchType(row[idx.type]);
   if (idx.notes !== -1) f.notes = String(row[idx.notes] || "").trim();
-  if (idx.toil !== -1) f.toilHrs = row[idx.toil] === "" ? "" : String(parseFloat(row[idx.toil]) || "");
+  if (idx.toil !== -1) f.toilHrs = row[idx.toil] === "" ? "" : (parseFloat(parseDuration(row[idx.toil])) ? parseDuration(row[idx.toil]) : "");
   return { date: iso, fields: f };
 }
 // True when an existing entry already matches everything the file row says.
@@ -185,8 +185,8 @@ function sameEntry(e, f) {
 function entrySummaryHtml(e) {
   var lines = [], brk = parseFloat(e.breakHrs), hw = computeHoursWorked(e);
   if (e.start || e.end) lines.push('<b>' + escapeHtml((e.start || "?") + " \u2013 " + (e.end || "?")) + '</b>');
-  if (e.start && e.end) lines.push(escapeHtml((isNaN(brk) || !brk ? "No" : fmtHours(brk) + " hr") + " break"));
-  if (hw !== null) lines.push('<b>Total ' + escapeHtml(fmtHours(hw)) + ' hr' + (hw === 1 ? "" : "s") + '</b>');
+  if (e.start && e.end) lines.push(escapeHtml((isNaN(brk) || !brk ? "No" : fmtHours(brk)) + " break"));
+  if (hw !== null) lines.push('<b>Total ' + escapeHtml(fmtHours(hw)) + ' hrs</b>');
   var about = [];
   if (e.type) about.push(e.type);
   if (e.notes) about.push("\u201c" + (e.notes.length > 28 ? e.notes.slice(0, 27) + "\u2026" : e.notes) + "\u201d");
