@@ -102,6 +102,23 @@ function attachEvents() {
     toast("Saved.");
   });
 
+  // Enter in the entry form: a new entry moves on to the next box and adds
+  // the entry from Notes (or the TOIL box); editing an entry saves straight away.
+  var entryForm = document.getElementById("entryForm");
+  if (entryForm) entryForm.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" || ev.isComposing || ev.shiftKey || ev.altKey) return;
+    var t = ev.target;
+    if (!t.id || t.tagName === "BUTTON" || t.tagName === "TEXTAREA") return;
+    var save = document.getElementById("saveEntry");
+    if (!save) return;
+    ev.preventDefault();
+    var editing = !!save.getAttribute("data-existing-id");
+    var order = ["f_date", "f_start", "f_end", "f_break", "f_rate", "f_type", "f_notes"];
+    var at = order.indexOf(t.id);
+    if (editing || at === -1 || at === order.length - 1) { save.click(); return; }
+    var next = document.getElementById(order[at + 1]);
+    if (next) { next.focus(); if (next.select && next.type !== "date" && next.type !== "time" && next.tagName !== "SELECT") next.select(); }
+  });
   var contBox = document.getElementById("f_cont");
   if (contBox) contBox.addEventListener("change", function () { contBox.dataset.touched = "1"; updatePreview(); });
   ["f_date","f_start","f_end","f_break","f_rate","f_type","f_toil"].forEach(function (id) {
