@@ -626,6 +626,8 @@ function renderEntryForm(existing) {
       '<div class="field"><label>Rate (\u00A3/hr)</label><input type="number" step="0.01" min="0" class="field-input" id="f_rate" value="' + escapeHtml(e.rate) + '"></div>' +
       '<div class="field"><label>Type</label><select id="f_type" class="field-input">' + typeOptionsHtml(e.type) + '</select></div>' +
       '<div class="field full"><label>Notes</label><input type="text" class="field-input" id="f_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
+      // Long shifts past midnight: shown when the shift starts at 00:00 (see updateToilRow).
+      '<div class="field full cont-field" id="contRow" hidden><label class="copy-check"><input type="checkbox" id="f_cont"' + (continuesShift(e) ? " checked" : "") + ' data-saved="' + escapeHtml(e.cont || "") + '"> Carries on from the day before (one long shift) — every hour of this part is overtime</label></div>' +
       // Shown when the shift goes over your normal day (see updateToilRow in events.js).
       '<div class="field full toil-field" id="toilRow" hidden><label>Overtime</label>' +
         '<div class="toil-line"><span id="toilInfo"></span>' +
@@ -705,6 +707,22 @@ function readFormValues() {
     rate: document.getElementById("f_rate").value,
     type: document.getElementById("f_type").value,
     notes: document.getElementById("f_notes").value.trim(),
-    toilHrs: document.getElementById("f_toil") ? document.getElementById("f_toil").value : ""
+    toilHrs: document.getElementById("f_toil") ? document.getElementById("f_toil").value : "",
+    cont: readContValue()
   };
+}
+// "" = work it out automatically; "yes"/"no" only when the tick box differs
+// from what would be spotted automatically.
+function readContValue() {
+  var box = document.getElementById("f_cont");
+  if (!box) return "";
+  var row = document.getElementById("contRow");
+  var probe = {
+    id: (document.getElementById("saveEntry") || { getAttribute: function () { return ""; } }).getAttribute("data-existing-id") || "",
+    date: document.getElementById("f_date").value, start: document.getElementById("f_start").value,
+    type: document.getElementById("f_type").value
+  };
+  if (row && row.hidden && !box.checked) return "";
+  var auto = autoContinues(probe);
+  return box.checked === auto ? "" : (box.checked ? "yes" : "no");
 }

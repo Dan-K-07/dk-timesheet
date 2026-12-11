@@ -52,25 +52,86 @@ function workEntriesOn(date) {
   return workByDateCache[date] || [];
 }
 function shiftOrder(a, b) { return (a.start || "") < (b.start || "") ? -1 : (a.start || "") > (b.start || "") ? 1 : String(a.id || "") < String(b.id || "") ? -1 : 1; }
+/* Days where every hour is overtime (no normal 8-hour day to fill first):
+   Saturdays, Sundays and bank holidays. Returns why, or "" on a normal day. */
+function allOvertimeDay(iso) {
+  if (!iso) return "";
+  var bh = typeof bankHolidayOn === "function" ? bankHolidayOn(iso) : null;
+  if (bh) return "Bank holiday (" + bh.name + ")";
+  var dow = new Date(iso + "T12:00:00").getDay();
+  return dow === 6 ? "Saturday" : dow === 0 ? "Sunday" : "";
+}
+function dayBefore(iso) {
+  var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - 1);
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function endsAtMidnight(e) { return e.end === "00:00" || e.end === "23:59" || e.end === "24:00"; }
+/* A long shift that runs past midnight is logged as two entries (e.g. Mon
+   15:00-00:00 and Tue 00:00-17:00). The second part "carries on from the day
+   before": it gets no 8-hour allowance of its own, so all of it is overtime.
+   Spotted automatically (starts 00:00, the day before ended at midnight);
+   entry.cont = "yes"/"no" when you've ticked or unticked it yourself. */
+function autoContinues(entry) {
+  if (!entry.date || entry.start !== "00:00" || !isWorkDay(entry)) return false;
+  return workEntriesOn(dayBefore(entry.date)).some(function (p) { return p.id !== entry.id && endsAtMidnight(p); });
+}
+function continuesShift(entry) {
+  if (!isWorkDay(entry)) return false;
+  if (entry.cont === "yes") return true;
+  if (entry.cont === "no") return false;
+  return autoContinues(entry);
+}
 // The whole day's overtime, counting this entry as it is now (it may be
 // the entry form's unsaved values, so it replaces its saved copy).
+// Continuation shifts are all overtime; the rest of the day's hours are
+// overtime past your normal day (or all of them on a weekend/bank holiday).
 function dayOvertime(entry) {
   var day = normalDayHours();
-  if (!day || !entry.date) return { total: 0, over: 0, shifts: [] };
+  if (!day || !entry.date) return { total: 0, over: 0, shifts: [], why: "" };
   var shifts = workEntriesOn(entry.date).filter(function (e) { return !entry.id || e.id !== entry.id; });
   if (isWorkDay(entry)) shifts = shifts.concat([entry]);
   shifts.sort(shiftOrder);
-  var total = shifts.reduce(function (s, e) { var h = computeHoursWorked(e); return s + (h === null ? 0 : Math.max(0, h)); }, 0);
-  return { total: total, over: Math.max(0, Math.round((total - day) * 100) / 100), shifts: shifts };
+  var why = allOvertimeDay(entry.date), total = 0, normal = 0;
+  shifts.forEach(function (e) {
+    var h = computeHoursWorked(e); h = h === null ? 0 : Math.max(0, h);
+    total += h; if (!continuesShift(e)) normal += h;
+  });
+  var over = (total - normal) + Math.max(0, normal - (why ? 0 : day));
+  return { total: total, over: Math.round(over * 100) / 100, shifts: shifts, why: why };
 }
-// Hours worked beyond your normal day, on a Warehouse or On Site day. Per
-// day, the day's overtime sits on its last shift (that's where TOIL is banked).
+// Hours worked beyond your normal day, on a Warehouse or On Site day.
+// Per day: a continuation shift's own hours are its overtime; the rest of
+// the day's overtime goes on the last shift first, then earlier ones.
 function computeOvertime(entry) {
   var hw = computeHoursWorked(entry), day = normalDayHours();
   if (!isWorkDay(entry) || hw === null || !day) return 0;
-  if (overtimeMode() === "entry") return Math.max(0, Math.round((hw - day) * 100) / 100);
-  var d = dayOvertime(entry), last = d.shifts[d.shifts.length - 1];
-  return last === entry ? Math.min(d.over, Math.max(0, hw)) : 0;
+  hw = Math.max(0, hw);
+  if (overtimeMode() === "entry") {
+    var allow = allOvertimeDay(entry.date) || continuesShift(entry) ? 0 : day;
+    return Math.max(0, Math.round((hw - allow) * 100) / 100);
+  }
+  var d = dayOvertime(entry), rest = d.over, i, s, h;
+  for (i = 0; i < d.shifts.length; i++) {
+    s = d.shifts[i];
+    if (!continuesShift(s)) continue;
+    h = Math.max(0, computeHoursWorked(s) || 0);
+    if (s === entry) return Math.round(Math.min(rest, h) * 100) / 100;
+    rest -= Math.min(rest, h);
+  }
+  for (i = d.shifts.length - 1; i >= 0; i--) {
+    s = d.shifts[i];
+    if (continuesShift(s)) continue;
+    h = Math.max(0, computeHoursWorked(s) || 0);
+    if (s === entry) return Math.round(Math.min(rest, h) * 100) / 100;
+    rest -= Math.min(rest, h);
+  }
+  return 0;
+}
+// Why this shift's hours count as overtime from the first hour, or "".
+function overtimeReason(entry) {
+  if (!isWorkDay(entry)) return "";
+  if (continuesShift(entry)) return "Carries on from the day before";
+  return allOvertimeDay(entry.date);
 }
 // Overtime hours you chose to bank as TOIL on this entry (never more than you worked).
 function toilBanked(entry) {

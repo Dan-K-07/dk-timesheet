@@ -178,7 +178,11 @@ function renderLeave() {
   '</div>';
 
   var holTotal = L.holAllowH;
+  // Holiday left + TOIL balance: every day off you can still take (bank holidays are separate).
+  var totalLeftH = L.holLeftH + L.toilBalance, dayH = leaveDayHours();
   var stats = '<div class="stat-grid">' +
+    '<div class="card stat-card stat-wide"><div class="stat-label">Total days off left</div><div class="stat-value' + (totalLeftH < 0 ? " toil-neg" : "") + '">' + fmtDays(totalLeftH) + '</div>' +
+      '<div class="stat-sub">Holiday left ' + fmtDays(L.holLeftH) + ' + TOIL ' + fmtDays(L.toilBalance) + ' · bank holidays not included · ' + year + ': TOIL earned ' + fmtDays(L.toil.banked) + ', used ' + fmtDays(L.toil.taken) + ' (' + fmtHours(dayH) + ' hrs = 1 day)</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Holiday left</div><div class="stat-value' + (L.holLeftH < 0 ? " toil-neg" : "") + '">' + fmtDays(L.holLeftH) + '</div>' +
       '<div class="stat-sub">' + fmtDays(L.hol.taken) + ' taken' + (L.hol.booked ? ' · ' + fmtDays(L.hol.booked) + ' booked' : '') + ' · of ' + fmtDays(holTotal) + '</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Bank holidays left</div><div class="stat-value' + (L.bankLeft < 0 ? " toil-neg" : "") + '">' + fmtDays(L.bankLeft * leaveDayHours()) + '</div>' +
