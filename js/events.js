@@ -102,6 +102,8 @@ function attachEvents() {
     toast("Saved.");
   });
 
+  var contBox = document.getElementById("f_cont");
+  if (contBox) contBox.addEventListener("change", function () { contBox.dataset.touched = "1"; updatePreview(); });
   ["f_date","f_start","f_end","f_break","f_rate","f_type","f_toil"].forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -339,6 +341,18 @@ function updatePreview() {
 }
 // Overtime row in the entry form: only on work days that go over your normal day.
 function updateToilRow(vals) {
+  var contRow = document.getElementById("contRow"), contBox = document.getElementById("f_cont");
+  if (contRow && contBox) {
+    var showCont = isWorkDay(vals) && (vals.start === "00:00" || vals.cont === "yes");
+    // Just appeared (start set to 00:00): tick it if it's spotted automatically.
+    if (showCont && contRow.hidden && !contBox.dataset.touched) {
+      var saved = contBox.getAttribute("data-saved");
+      contBox.checked = saved === "yes" ? true : saved === "no" ? false : autoContinues(vals);
+      vals.cont = saved === "yes" || saved === "no" ? saved : "";
+    }
+    contRow.hidden = !showCont;
+    if (!showCont) { contBox.checked = false; vals.cont = ""; }
+  }
   var row = document.getElementById("toilRow");
   if (!row) return;
   var ot = computeOvertime(vals), split = overtimeMode() === "day" && isWorkDay(vals) ? dayOvertime(vals) : null;
@@ -356,7 +370,10 @@ function updateToilRow(vals) {
   row.hidden = !ot;
   if (!ot) return;
   var banked = Math.min(Math.max(0, parseFloat(vals.toilHrs) || 0), ot);
-  document.getElementById("toilInfo").innerHTML = split && split.shifts.length > 1
+  var why = overtimeReason(vals);
+  document.getElementById("toilInfo").innerHTML = why
+    ? why + ' — every hour is overtime: <b>' + fmtHours(ot) + ' hr' + (ot === 1 ? "" : "s") + '</b>.'
+    : split && split.shifts.length > 1
     ? 'This day comes to <b>' + fmtHours(split.total) + ' hrs</b> over ' + split.shifts.length + ' shifts \u2014 <b>' + fmtHours(ot) + ' hr' + (ot === 1 ? "" : "s") + '</b> over your ' + fmtHours(normalDayHours()) + '-hour day.'
     : '<b>' + fmtHours(ot) + ' hr' + (ot === 1 ? "" : "s") + '</b> over your ' + fmtHours(normalDayHours()) + '-hour day.';
   document.getElementById("toilSplit").textContent = banked

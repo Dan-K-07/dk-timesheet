@@ -259,7 +259,7 @@ function renderToilSettings() {
   var t = toilTotals();
   return '<div class="card calc-card settings-section">' +
     '<h3 class="settings-title">Overtime &amp; TOIL</h3>' +
-    '<p class="settings-help">Hours worked over your normal day on a Warehouse or On Site day count as overtime. On each entry with overtime you choose how many hours are paid and how many are banked as TOIL (hour for hour). Take TOIL with a <b>TOIL</b> day — it’s paid like a holiday and comes off your balance. Set this to 0 to stop tracking overtime.</p>' +
+    '<p class="settings-help">Hours worked over your normal day on a Warehouse or On Site day count as overtime. On a <b>Saturday, Sunday or bank holiday</b> every hour is overtime. A long shift past midnight (logged as e.g. Mon 15:00\u201300:00 and Tue 00:00\u201317:00) gets one normal day in total: the part that <b>carries on from the day before</b> is all overtime (spotted automatically, or tick it on the entry). On each entry with overtime you choose how many hours are paid and how many are banked as TOIL (hour for hour). Take TOIL with a <b>TOIL</b> day — it’s paid like a holiday and comes off your balance. Set this to 0 to stop tracking overtime.</p>' +
     '<label class="salary-field toil-day-field">Normal working day (hours worked, after breaks)' +
       '<input type="number" min="0" max="24" step="0.25" class="field-input" id="dailyHoursInput" value="' + escapeHtml(String(state.settings.dailyHours)) + '"></label>' +
     '<div class="settings-options ot-mode">' +
