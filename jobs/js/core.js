@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.9.3"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.9.4"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -196,7 +196,37 @@ function normaliseData(d) {
   Object.keys(ds).forEach(function (k) { s[k] = ds[k]; });
   if (!Array.isArray(s.expenseCategories) || !s.expenseCategories.length) s.expenseCategories = DEFAULT_EXPENSE_CATEGORIES.slice();
   base.settings = s;
+  fixDuplicateJobRefs(base);
   return base;
+}
+/* Two jobs with the same number (from before the numbering fix): the
+   imported/older one keeps it, the other gets the next unused number.
+   Same result on every device, so they all agree. */
+function fixDuplicateJobRefs(d) {
+  var no = function (r) { var m = /^J(\d+)$/i.exec(String(r || "").trim()); return m ? parseInt(m[1], 10) : 0; };
+  var groups = {}, top = 0;
+  d.jobs.forEach(function (j) { var k = no(j.ref); if (!k) return; (groups[k] = groups[k] || []).push(j); if (k > top) top = k; });
+  var start = function (j) { var ds = (j.dates || []).map(function (x) { return x.start || ""; }).filter(Boolean).sort(); return ds[0] || "9999"; };
+  var losers = [];
+  Object.keys(groups).forEach(function (k) {
+    var g = groups[k];
+    if (g.length < 2) return;
+    g.sort(function (a, b) {
+      return (b.imported ? 1 : 0) - (a.imported ? 1 : 0) || start(a).localeCompare(start(b)) ||
+        String(a.created || "").localeCompare(String(b.created || "")) || String(a.id).localeCompare(String(b.id));
+    });
+    losers = losers.concat(g.slice(1));
+  });
+  if (!losers.length) return;
+  losers.sort(function (a, b) { return start(a).localeCompare(start(b)) || String(a.id).localeCompare(String(b.id)); });
+  var next = Math.max(top + 1, parseInt(d.settings.nextJobNo, 10) || 1);
+  losers.forEach(function (j) {
+    var was = j.ref, now = "J" + String(next).padStart(4, "0"); next++;
+    j.ref = now;
+    // Journeys linked to the job carry its number in their description.
+    d.mileage.forEach(function (m) { if (m.jobId === j.id && typeof m.desc === "string" && m.desc.indexOf(was) === 0) m.desc = now + m.desc.slice(was.length); });
+  });
+  d.settings.nextJobNo = next;
 }
 function loadLocal() {
   try { state.data = normaliseData(JSON.parse(localStorage.getItem(DATA_KEY) || "null")); }
