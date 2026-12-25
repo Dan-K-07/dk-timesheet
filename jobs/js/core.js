@@ -7,13 +7,14 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.9.4"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.10.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
 var THEME_KEY = "dk_timesheet_theme_v1";       // shared with the timesheet
 var DATA_KEY = "dk_jobs_data_v1";
-var UNSYNCED_KEY = "dk_jobs_unsynced_v1";
+var UNSYNCED_KEY = "dk_jobs_unsynced_v1"; // { uid, at, base } while this device has changes the account hasn't got
+var SYNCED_COPY_KEY = "dk_jobs_synced_copy_v1"; // the copy last received from or sent to the account
 var CLIENT_ID_KEY = "dk_timesheet_client_id_v1";
 var SYNC_TABLE = "jobs_sync";
 var RECEIPT_BUCKET = "receipts";
@@ -105,7 +106,7 @@ var state = {
   savedJson: "",     // what's saved on this device right now
   baseJson: "",      // what counts as "no changes" on this page
   newRecord: null,   // { tab, id } of a just-created job/client not saved yet
-  remoteData: null,  // an update from another device that arrived mid-edit
+  syncMessage: "",   // what to say once a combined copy has been sent
   formKey: null, formJson: ""  // an open expense / mileage form, as it first appeared
 };
 var sbClient = null, realtimeChannel = null, syncPushTimer = null, syncRetryTimer = null;
@@ -170,12 +171,12 @@ document.addEventListener("click", function (ev) {
   main.focus();
 });
 
-function toast(msg) {
+function toast(msg, ms) {
   var t = document.getElementById("toast");
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast._t);
-  toast._t = setTimeout(function () { t.classList.remove("show"); }, 2600);
+  toast._t = setTimeout(function () { t.classList.remove("show"); }, ms || 2600);
 }
 function errMessage(e) { return e && e.message ? e.message : "unknown error"; }
 function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
@@ -240,15 +241,22 @@ function loadLocal() {
    account shortly after. Typing into a page doesn't call this - the Save
    button (or a button that does something, like Create invoice) does. */
 function save(skipPush) {
-  try { localStorage.setItem(DATA_KEY, JSON.stringify(state.data)); }
-  catch (e) { toast("Couldn't save - your browser storage may be full (a large logo can cause this)."); }
+  storeLocally(JSON.stringify(state.data));
   markSaved();
   if (!skipPush) scheduleSyncPush();
+}
+function storeLocally(json) {
+  try { localStorage.setItem(DATA_KEY, json); }
+  catch (e) {
+    // Full? The synced copy is only a helper, so your data gets its space.
+    rowSync.dropStored();
+    try { localStorage.setItem(DATA_KEY, json); }
+    catch (e2) { toast("Couldn't save - your browser storage may be full (a large logo can cause this)."); }
+  }
 }
 function markSaved() {
   state.savedJson = state.baseJson = JSON.stringify(state.data);
   state.newRecord = null;
-  if (state.remoteData) { state.remoteData = null; toast("Saved. Your changes replace the ones made on your other device."); }
   if (typeof updateSaveBar === "function") updateSaveBar();
 }
 // A job or client was just created on screen. Nothing counts as a change
@@ -259,25 +267,46 @@ function startNewRecord(tab, id) {
 }
 function dataChanged() { return JSON.stringify(state.data) !== state.baseJson; }
 function hasChanges() { return dataChanged() || formChanged(); }
-// Put everything back as it was last saved (or take the update from
+// Put everything back as it was last saved (including any update from
 // another device that arrived while you were editing).
 function discardChanges() {
-  if (state.remoteData) { state.data = state.remoteData; state.remoteData = null; save(true); }
-  else { state.data = normaliseData(JSON.parse(state.savedJson || "null")); markSaved(); }
+  state.data = normaliseData(JSON.parse(state.savedJson || "null")); markSaved();
   state.expAdding = state.mileAdding = false; state.expEditingId = state.mileEditingId = null;
   state.formKey = null;
 }
-// New data from your account (another device, or when you log in).
-function applyIncoming(data, quiet) {
+// New saved data that includes changes from another device. Edits on screen
+// that haven't been saved yet are carried over on top of it.
+function applyIncoming(data) {
+  var before = state.data;
   if (hasChanges() || state.newRecord) {
-    state.remoteData = normaliseData(data);
-    toast("Changed on another device. Save to keep your edits, or discard them to see that change.");
-    return false;
+    var was = JSON.parse(state.savedJson), carry = function (screen) { return mergeData(was, screen, data, { mineWins: true }); };
+    var start = copyData(carry(JSON.parse(state.baseJson)));
+    state.data = copyData(carry(copyData(state.data)));
+    state.savedJson = JSON.stringify(data);
+    state.baseJson = JSON.stringify(start);
+    storeLocally(state.savedJson);
+    keepRecordObjects(before, state.data);
+    if (typeof updateSaveBar === "function") updateSaveBar();
+    toast("Changed on another device too. Your unsaved edits are still here.");
+    return;
   }
-  state.data = normaliseData(data);
+  state.data = data;
+  keepRecordObjects(before, state.data);
   save(true);
-  if (!quiet) render();
-  return true;
+}
+// An open popup holds on to the record it's editing, so records keep their
+// identity and only their contents are replaced.
+function keepRecordObjects(before, after) {
+  ["clients", "jobs", "projects", "products", "invoices", "expenses", "mileage", "subscriptions"].forEach(function (k) {
+    var old = new Map((before[k] || []).map(function (x) { return [x.id, x]; }));
+    after[k] = after[k].map(function (x) {
+      var o = old.get(x.id);
+      if (!o) return x;
+      old.delete(x.id);
+      Object.keys(o).forEach(function (f) { delete o[f]; });
+      return Object.assign(o, x);
+    });
+  });
 }
 function getClientId() {
   var id = null;
@@ -315,8 +344,12 @@ function storedUserId() {
 }
 function markUnsynced() {
   var id = state.user ? state.user.id : storedUserId();
-  if (!id) return;
-  try { localStorage.setItem(UNSYNCED_KEY, JSON.stringify({ uid: id, at: Date.now() })); } catch (e) {}
+  if (id) writeUnsynced(id, Date.now());
+}
+// "base" is the version of the account's copy the changes were made to.
+function writeUnsynced(id, at) {
+  var base = rowSync.version(id);
+  try { localStorage.setItem(UNSYNCED_KEY, JSON.stringify({ uid: id, at: at, base: base })); } catch (e) {}
 }
 function unsyncedFor(id) {
   try { var d = JSON.parse(localStorage.getItem(UNSYNCED_KEY) || "null"); return d && id && d.uid === id ? d : null; }
@@ -344,11 +377,79 @@ function updateSyncStatusUI() {
   pill.querySelector(".sync-label").textContent = syncStatusLabel();
 }
 
-async function pushRow() {
-  // Only what's been saved goes up - never half-finished edits on screen.
-  var payload = { user_id: state.user.id, data: JSON.parse(state.savedJson), updated_by: getClientId(), updated_at: new Date().toISOString() };
-  var res = await sbClient.from(SYNC_TABLE).upsert(payload, { onConflict: "user_id" });
-  if (res.error) throw res.error;
+/* The account's row is only ever sent or fetched through this, so changes
+   made on two devices are combined (see js/sync-merge.js). Only what's been
+   saved goes up - never half-finished edits on screen. */
+var rowSync = createRowSync({
+  client: function () { return sbClient; },
+  table: SYNC_TABLE,
+  columns: ["data"],
+  storageKey: SYNCED_COPY_KEY,
+  clientId: getClientId,
+  userId: function () { return state.user ? state.user.id : null; },
+  pending: unsyncedFor,
+  read: function () { return { data: JSON.parse(state.savedJson) }; },
+  clean: function (row) { return { data: copyData(normaliseData(copyData(row.data))) }; },
+  prepare: function (base, mine, theirs) {
+    matchSubscriptionPayments(base && base.data, mine.data, theirs.data);
+    // Both used up some numbers: carry on from the higher one.
+    ["nextInvoiceNo", "nextQuoteNo", "nextCreditNo", "nextJobNo"].forEach(function (k) {
+      var m = mine.data.settings, t = theirs.data.settings, b = base && base.data.settings[k];
+      if (m[k] !== b && t[k] !== b && m[k] !== t[k]) m[k] = t[k] = Math.max(num(m[k]), num(t[k]));
+    });
+  },
+  apply: function (content, info) {
+    if (info.combined) {
+      var already = repeatedDocNumbers(JSON.parse(state.savedJson));
+      var twice = repeatedDocNumbers(content.data).filter(function (n) { return already.indexOf(n) === -1; });
+      if (twice.length) state.syncMessage = "Two documents now have the number " + twice.join(", ") + ". Both were kept \u2014 please check them.";
+      else if (info.conflicts.length) state.syncMessage = conflictMessage(info.conflicts);
+      else if (info.changed) state.syncMessage = "Changes from your other device have been added.";
+    }
+    if (!info.changed) return;
+    var quiet = hasChanges() || state.newRecord;
+    applyIncoming(content.data);
+    if (!quiet) render();
+  },
+  rebased: function (id) { var d = unsyncedFor(id); if (d) writeUnsynced(id, d.at); }
+});
+/* Both devices log a subscription payment when it's due. If this device's
+   copy is new, treat it as the same payment as the account's. */
+function matchSubscriptionPayments(base, mine, theirs) {
+  var known = {}, logged = {};
+  ((base && base.expenses) || []).forEach(function (e) { known[e.id] = true; });
+  theirs.expenses.forEach(function (e) { if (e.subId) logged[e.subId + "|" + e.date] = e; });
+  mine.expenses.forEach(function (e) {
+    var same = e.subId && !known[e.id] && logged[e.subId + "|" + e.date];
+    if (!same || same.id === e.id) return;
+    mine.invoices.forEach(function (d) {
+      (d.items || []).forEach(function (it) { if (it.src && it.src.type === "expense" && it.src.id === e.id) it.src.id = same.id; });
+    });
+    e.id = same.id; e.created = same.created;
+  });
+}
+function repeatedDocNumbers(d) {
+  var seen = {}, twice = [];
+  d.invoices.forEach(function (i) {
+    if (i.number && seen[i.number] && twice.indexOf(i.number) === -1) twice.push(i.number);
+    seen[i.number] = true;
+  });
+  return twice;
+}
+// Shown once the combined copy has reached the account.
+function showSyncMessage(otherwise) {
+  var msg = state.syncMessage || otherwise;
+  state.syncMessage = "";
+  if (msg) toast(msg, msg.length > 60 ? 8000 : 0);
+}
+function conflictMessage(conflicts) {
+  var names = [];
+  conflicts.forEach(function (path) {
+    var x = path[1] === "settings" ? null : path[2];
+    var name = x ? x.number || [x.ref, x.title].filter(Boolean).join(" ") || x.name || x.merchant || x.desc || "an item" : "Settings";
+    if (names.indexOf(name) === -1) names.push(name);
+  });
+  return "Changed on both devices: " + names.slice(0, 3).join(", ") + (names.length > 3 ? " and " + (names.length - 3) + " more" : "") + ". The later change was kept \u2014 please check.";
 }
 function scheduleSyncPush() {
   if (!state.authed) return;
@@ -364,9 +465,10 @@ async function doSyncPush() {
   var pending = unsyncedFor(state.user.id);
   state.syncStatus = "syncing"; updateSyncStatusUI();
   try {
-    await pushRow();
+    await rowSync.push();
     if (pending) clearUnsynced(pending.at);
     state.syncStatus = "synced";
+    showSyncMessage();
   } catch (e) {
     state.syncStatus = "error";
     syncRetryTimer = setTimeout(doSyncPush, 30000);
@@ -375,13 +477,20 @@ async function doSyncPush() {
 }
 function retryUnsyncedNow() { if (state.user && unsyncedFor(state.user.id) && !syncPushTimer) doSyncPush(); }
 
-function handleRemoteChange(payload) {
+async function handleRemoteChange(payload) {
   var row = payload && payload.new;
-  if (!row || row.updated_by === getClientId()) return;
-  if (unsyncedFor(state.user.id)) { retryUnsyncedNow(); return; }
-  state.syncStatus = "synced";
-  if (applyIncoming(row.data, true)) { toast("Updated from another device."); render(); }
-  else updateSyncStatusUI();
+  if (!row || !state.user || row.updated_by === getClientId()) return;
+  if (unsyncedFor(state.user.id)) { retryUnsyncedNow(); return; } // sending combines the two
+  try {
+    // Fetch the row rather than trust the message, which can arrive late.
+    var editing = hasChanges() || state.newRecord, got = await rowSync.pull();
+    state.syncStatus = "synced";
+    if (got && got.changed && !editing) toast("Updated from another device.");
+  } catch (e) {
+    if (!state.user) return;
+    state.syncStatus = "error";
+  }
+  updateSyncStatusUI();
 }
 function subscribeRealtime() {
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} }
@@ -438,17 +547,13 @@ async function startSession(user) {
   state.authed = true; state.authError = ""; state.syncStatus = "connecting";
   render();
   try {
-    var res = await sbClient.from(SYNC_TABLE).select("data,updated_at,updated_by").eq("user_id", user.id).maybeSingle();
-    if (res.error) throw res.error;
     var pending = unsyncedFor(user.id);
     if (pending) {
-      await pushRow(); clearUnsynced(pending.at);
-      toast("Back online — changes made on this device have been synced.");
-    } else if (res.data) {
-      applyIncoming(res.data.data, true);
-    } else {
+      await rowSync.push(); clearUnsynced(pending.at);
+      showSyncMessage("Back online — changes made on this device have been synced.");
+    } else if (!(await rowSync.pull())) {
       if (!state.data.settings.email && !hasChanges()) { state.data.settings.email = user.email || ""; save(true); }
-      await pushRow();
+      await rowSync.push();
     }
     subscribeRealtime();
     state.syncStatus = "synced";
