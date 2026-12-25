@@ -307,9 +307,15 @@ function nextDocNumber(kind) {
   s[key] = n + 1;
   return prefix + String(n).padStart(4, "0");
 }
+function jobRefNo(ref) { var m = /^J(\d+)$/i.exec(String(ref || "").trim()); return m ? parseInt(m[1], 10) : 0; }
+// Next job number: never one that's already on a job (imported jobs keep
+// their old numbers, so the counter alone isn't enough).
 function nextJobRef() {
   var s = state.data.settings;
-  var n = Math.max(1, parseInt(s.nextJobNo, 10) || (state.data.jobs.length + 1));
+  var used = {}, top = 0;
+  state.data.jobs.forEach(function (j) { var k = jobRefNo(j.ref); if (k) { used[k] = true; if (k > top) top = k; } });
+  var n = Math.max(1, parseInt(s.nextJobNo, 10) || 1, top + 1);
+  while (used[n]) n++;
   s.nextJobNo = n + 1;
   return "J" + String(n).padStart(4, "0");
 }
