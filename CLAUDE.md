@@ -1,6 +1,6 @@
 # DK Timesheet & DK Jobs
 
-Hosting: see docs/self-hosting.md
+Hosting: see docs/self-hosting.md. Backups: see docs/backups.md
 
 ## Workflow (agreed with Dan)
 - When a change is finished, Claude opens the pull request **and merges it into `main` itself**. No need to ask first.
