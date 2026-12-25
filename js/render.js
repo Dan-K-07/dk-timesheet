@@ -173,7 +173,6 @@ function renderDocRow(doc) {
   var icon = docIcon(doc.mime_type, doc.filename);
   var dateLabel = doc.entry_date ? fmtDate(doc.entry_date) : "General";
   var uploadedDate = doc.uploaded_at ? doc.uploaded_at.slice(0, 10) : "";
-  var url = docPublicUrl(doc.storage_path);
   return '<div class="doc-row">' +
     '<div class="doc-icon">' + icon + '</div>' +
     '<div class="doc-main">' +
@@ -181,7 +180,7 @@ function renderDocRow(doc) {
       '<div class="doc-meta">' + dateLabel + ' &middot; ' + formatBytes(doc.size_bytes) + ' &middot; added ' + (uploadedDate ? fmtDate(uploadedDate) : "") + '</div>' +
     '</div>' +
     '<div class="doc-actions">' +
-      '<a class="icon-btn" href="' + url + '" target="_blank" rel="noopener" aria-label="View ' + escapeHtml(doc.filename) + '">View</a>' +
+      '<button class="icon-btn" data-doc-view="' + doc.id + '" aria-label="View ' + escapeHtml(doc.filename) + '">View</button>' +
       '<button class="icon-btn danger" data-doc-delete="' + doc.id + '" aria-label="Delete ' + escapeHtml(doc.filename) + '">Delete</button>' +
     '</div>' +
   '</div>';

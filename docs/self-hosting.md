@@ -82,3 +82,6 @@ Self-hosted in `fonts/` (see `fonts/README.md`): Geist for all text, Geist Mono 
 - Jobs build variable `GOOGLE_PLACES_KEY` (Buildtime): a browser API key from the **DK Jobs** Google Cloud project, restricted to the **Places API (New)** and to the website `https://jobs.dkevent.co.uk/*`. Without it, the Venue box uses the free OpenStreetMap search.
 - Cost guard: billing account linked, **quotas** on Places API (New) capped per day (Autocomplete requests and Place Details) so monthly use stays under Google's free allowance, plus a £1 budget alert. Code asks only for `formattedAddress` (cheapest tier) and uses session tokens.
 - If Google refuses (quota reached, key problem), the box falls back to the free search for the rest of that visit.
+
+## File stores (Supabase Storage)
+Both stores, `documents` (timesheet) and `receipts` (jobs), are meant to be private: the apps ask for a link that lasts 10 minutes each time a file is opened. `documents` was public until `supabase/migrations/20261226000000_private_documents.sql` is run. The app version it needs, and how to undo it, are at the top of that file.
