@@ -218,7 +218,7 @@ function renderDocuments() {
 
   var rows = docs.map(renderDocRow).join("");
   return filterBar + uploadCard + '<div class="card doc-list-wrap">' + rows + '</div>' +
-    '<p class="footnote">Files are stored in your Supabase project. Anyone with a file\u2019s link can open it \u2014 avoid uploading anything you wouldn\u2019t want casually shareable.</p>';
+    '<p class="footnote">Files are stored in your Supabase project. You need to be logged in to open them.</p>';
 }
 
 function readCalcState() {

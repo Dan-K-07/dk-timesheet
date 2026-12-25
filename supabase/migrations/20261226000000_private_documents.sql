@@ -18,6 +18,11 @@
 --   file -> make sure the role is "postgres" -> Run. Nothing to edit.
 --   Safe to run more than once.
 --
+-- AFTERWARDS
+--   A public link opened shortly before the switch can keep working for
+--   about an hour, until Supabase's stored copy expires. Then an old
+--   link should fail in a private browser window.
+--
 -- TO UNDO
 --   update storage.buckets set public = true where id = 'documents';
 -- =====================================================================
