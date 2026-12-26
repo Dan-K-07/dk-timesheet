@@ -13,6 +13,7 @@ dk-backup list           list the backups on this machine
 dk-backup status         when the last and next nightly backups are
 dk-backup check NAME     test an existing backup again
 dk-backup open NAME DIR  unlock a backup into a new folder, to get things out
+dk-backup drive          connect Google Drive, or send any missing copies now
 dk-backup alerts         set up the "backup failed or missing" alert
 T
 }
@@ -23,9 +24,10 @@ T
 tool() {
   docker build -q -t dk-backup:local "$APP" >/dev/null
   docker run --rm --network "${DK_BACKUP_NETWORK:-bridge}" --security-opt no-new-privileges \
-    -v "$CONFIG:/config:ro" -v "$BACKUPS:/backups" "${EXTRA[@]}" dk-backup:local "$@"
+    -v "$CONFIG:/config:$CONFIG_MODE" -v "$BACKUPS:/backups" "${EXTRA[@]}" dk-backup:local "$@"
 }
 EXTRA=(-e TZ=UTC)
+CONFIG_MODE=ro
 
 ping_alert() {  # $1 is "" for success or "/fail". Sends no details.
   [ -s "$CONFIG/alert-url" ] || return 0
@@ -51,6 +53,10 @@ case "${1:-}" in
     mkdir -m 700 -p "$3"
     EXTRA+=(-v "$(realpath "$3"):/out")
     tool open "$2" ;;
+  drive)
+    EXTRA+=(-it)
+    CONFIG_MODE=rw  # to save the Google sign-in
+    tool drive ;;
   alerts)
     read -rp "Paste the ping address (https://...): " url
     [[ "$url" == https://* ]] || { echo "That doesn't start with https://"; exit 1; }
