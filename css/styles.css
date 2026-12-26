@@ -469,6 +469,9 @@ select, .field-input {
 .log-table td.num { text-align: right; font-family: var(--font-mono); }
 .log-table th.center, .log-table td.center { text-align: center; }
 .log-table tr:hover td { background: var(--panel-2); }
+.log-table .check-cell { width: 32px; }
+/* Phone-only parts of All Data (see the day cards in theme.css) */
+.card-only, .log-table .card-cell { display: none; }
 .log-table .notes-cell { color: var(--ink-dim); font-size: 12.5px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Edit/Delete stay pinned to the right edge when the table is too wide for the
    screen (.is-clipped is set by fitTables() in render.js). Only then: a pinned

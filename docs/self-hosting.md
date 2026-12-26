@@ -47,7 +47,7 @@ Authentication → URL Configuration. Site URL: `https://timesheets.dkevent.co.u
 - the Netlify URL (while it's the standby)
 
 ## Netlify standby
-`netlify.toml` serves the repo as-is (no build): timesheet at `/`, jobs at `/jobs/`. The blank `js/site-config.js` files in the repo keep the old relative links.
+`netlify.toml` runs `npm run build:netlify`, which puts only the app files in `dist/`: timesheet at `/`, jobs at `/jobs/`. Docs, tests and backup files aren't published. The blank `js/site-config.js` files in the repo keep the old relative links.
 
 **Failover if the NUC is down:**
 1. Quickest: just use the Netlify address (bookmark it). Timesheet at `/`, jobs at `/jobs/`.
@@ -74,6 +74,11 @@ Both Coolify resources build with the repo's `Dockerfile` (like Sky Spark): Node
 - Cache-busting: the build adds `?v=<build>` to every local `.js`/`.css` link in `index.html`, so each deploy has new file addresses (covers devices holding copies from before the no-cache headers).
 - Caching: `/fonts/*` is cached for a year (file names carry a version, e.g. `.v1`); everything else is `Cache-Control: no-cache`, so Cloudflare and browsers always check for a new deploy.
 - Health check: HTTP GET `http://localhost:80/healthz`, expect 200 and `ok`.
+
+## Protective settings
+Both hosts send the same security headers: `nginx/security-headers.conf` (NUC) and `netlify.toml` (Netlify). The `Content-Security-Policy` line lists every outside address the apps may use. **A new outside service won't work until it's added in both files.** Scripts written inside a page are blocked, so keep them in `.js` files. Receipt files can only be copied in from Supabase; an imported expense that links elsewhere keeps its link.
+
+The login library and the Excel tool are kept in `js/vendor/` (see the README there).
 
 ## Fonts
 Self-hosted in `fonts/` (see `fonts/README.md`): Geist for all text, Geist Mono (with a plain, unslashed zero) for dates, times, money, references and version numbers. Set once in `css/styles.css` as `--font-sans` / `--font-mono`, with `@font-face` in `css/theme.css`. PDFs use Helvetica (built into the PDF maker).

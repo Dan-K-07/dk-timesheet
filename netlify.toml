@@ -1,5 +1,14 @@
-# Netlify standby: serve the combined site (timesheet at /, jobs at /jobs/)
-# straight from the repo, with no build. Coolify uses the npm build scripts instead.
+# Netlify standby: the combined site (timesheet at /, jobs at /jobs/), app files
+# only. Coolify uses the Dockerfile instead.
 [build]
-  publish = "."
-  command = ""
+  command = "npm run build:netlify"
+  publish = "dist"
+
+# Same protective settings as the NUC sites (nginx/security-headers.conf).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; connect-src 'self' https://axiqpqjquywvzymmzwgr.supabase.co wss://axiqpqjquywvzymmzwgr.supabase.co https://accounts.google.com/gsi/ https://www.googleapis.com https://places.googleapis.com https://api.postcodes.io https://photon.komoot.io https://router.project-osrm.org; frame-src 'self' blob: https:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"

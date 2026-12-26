@@ -140,9 +140,10 @@ function renderSidebar() {
       '</div>' +
     '</aside>';
 }
-// Phones: slim bar at the top, tab bar at the bottom (same layout as Sky Spark).
+// Phones: slim bar at the top (with the sync dot), tab bar at the bottom (same layout as Sky Spark).
 function renderMobileBar() {
   return '<div class="mobile-bar"><span class="brand-badge sm">DK</span><span class="mobile-title">DK Timesheet</span>' +
+    '<span class="sync-pill"><span class="sync-dot ' + state.syncStatus + '"></span><span class="sync-label">' + syncStatusLabel() + '</span></span>' +
     '<a class="icon-only" href="' + escapeHtml(jobsAppUrl()) + '" title="Open Jobs" aria-label="Open Jobs">' + navIcon("swap") + '</a></div>';
 }
 function renderBottomNav() {
@@ -206,7 +207,7 @@ function renderDocuments() {
   var uploadCard = '<div class="card doc-upload">' +
     '<div class="form-grid">' +
       '<div class="field full"><label>File</label><input type="file" id="docFile"></div>' +
-      '<div class="field"><label>Link to a date (optional)</label><input type="date" id="docDate"></div>' +
+      '<div class="field"><label>Link to a date (optional)</label><input type="date" class="field-input" id="docDate"></div>' +
       '<div class="field"><label>Label (optional)</label><input type="text" id="docLabel" placeholder="e.g. Fuel receipt…"></div>' +
     '</div>' +
     '<div class="btn-row"><button class="btn btn-primary" id="docUploadBtn"' + (state.docUploading ? " disabled" : "") + '>' + (state.docUploading ? "Uploading\u2026" : "Upload") + '</button></div>' +
@@ -507,12 +508,12 @@ function renderLog() {
   }).join("");
 
   return toolbar + bulkBar + formHtml + pager.replace('class="log-pager"', 'class="log-pager log-pager-top"') +
-    '<div class="card log-table-wrap" id="logTable"><table class="log-table"><thead><tr>' +
-      '<th style="width:32px;"><input type="checkbox" id="selectAllChk" aria-label="Select all on this page"' + (allSelected ? " checked" : "") + '></th>' +
+    '<div class="card log-table-wrap" id="logTable"><table class="log-table day-table"><thead><tr>' +
+      '<th class="check-cell"><input type="checkbox" id="selectAllChk" aria-label="Select all on this page"' + (allSelected ? " checked" : "") + '><span class="card-only" aria-hidden="true">Select all on this page</span></th>' +
       '<th>Date</th><th>Start</th><th>End</th><th class="num">Break</th>' +
       '<th class="num">Hrs</th><th class="num center">Hrs worked</th><th class="num">Rate</th><th class="num">Pay</th>' +
       '<th>Type</th><th>Notes</th><th class="actions-col"></th>' +
-    '</tr></thead><tbody>' + (rows || '<tr><td colspan="12" style="text-align:center;color:var(--ink-dim);padding:26px;">No entries match these filters.</td></tr>') + '</tbody></table></div>' +
+    '</tr></thead><tbody>' + (rows || '<tr class="form-row"><td colspan="12" style="text-align:center;color:var(--ink-dim);padding:26px;">No entries match these filters.</td></tr>') + '</tbody></table></div>' +
     pager +
     '<p class="footnote">' + (pages.length > 1 ? LOG_PAGE_DAYS + ' days per page. ' : '') + entries.length + ' of ' + state.entries.length + ' entries match. Data is saved in this browser only \u2014 export a copy from time to time.</p>';
 }
@@ -588,17 +589,22 @@ function renderRow(e) {
   var typeTag = e.type ? '<span class="tag ' + (TYPE_CLASS[e.type] || "tag-none") + '">' + escapeHtml(e.type) + '</span>' : '<span class="tag tag-none">\u2014</span>';
   var docCount = docsForDate(e.date).length;
   var docBadge = docCount > 0 ? ' <button class="doc-badge" data-goto-docs="' + e.date + '">\uD83D\uDCCE ' + docCount + '</button>' : '';
-  return '<tr data-id="' + e.id + '">' +
-    '<td><input type="checkbox" class="row-check" data-id="' + e.id + '" aria-label="Select entry on ' + fmtDate(e.date) + '"' + (isSelected(e.id) ? " checked" : "") + '></td>' +
+  // On a phone each day is a card: this line stands in for the time, hours and rate columns.
+  var times = e.start || e.end ? (e.start || "?") + " \u2013 " + (e.end || "?") : "";
+  var brk = parseFloat(e.breakHrs), rate = parseFloat(e.rate);
+  var worked = [hw === null ? "" : fmtHours(hw) + " worked", isNaN(rate) ? "" : "\u00A3" + rate.toFixed(2) + "/hr", toilBanked(e) ? "+" + fmtHours(toilBanked(e)) + " TOIL" : ""].filter(Boolean).join(" \u00B7 ");
+  return '<tr class="day-row" data-id="' + e.id + '">' +
+    '<td class="check-cell"><input type="checkbox" class="row-check" data-id="' + e.id + '" aria-label="Select entry on ' + fmtDate(e.date) + '"' + (isSelected(e.id) ? " checked" : "") + '></td>' +
     '<td class="mono date-cell">' + fmtDate(e.date) + docBadge + '</td>' +
-    '<td class="mono">' + (e.start || "\u2014") + '</td>' +
-    '<td class="mono">' + (e.end || "\u2014") + '</td>' +
-    '<td class="num">' + (e.breakHrs === "" || e.breakHrs === undefined || e.breakHrs === null ? "\u2014" : fmtHours(parseFloat(e.breakHrs))) + '</td>' +
-    '<td class="num">' + fmtHours(hours) + '</td>' +
-    '<td class="num center">' + fmtHours(hw) + (toilBanked(e) ? '<div class="toil-badge">+' + fmtHours(toilBanked(e)) + ' TOIL</div>' : '') + '</td>' +
-    '<td class="num">' + (e.rate === "" || e.rate === undefined || e.rate === null || e.rate === "" ? "\u2014" : "\u00A3" + parseFloat(e.rate).toFixed(2)) + '</td>' +
-    '<td class="num">' + fmtPay(pay) + '</td>' +
-    '<td>' + typeTag + '</td>' +
+    '<td class="card-cell">' + (times ? '<div class="card-times">' + times + (brk ? '<small> \u00B7 ' + fmtHours(brk) + ' break</small>' : '') + '</div>' : '') + (worked ? '<div class="card-worked">' + worked + '</div>' : '') + '</td>' +
+    '<td class="mono col-only">' + (e.start || "\u2014") + '</td>' +
+    '<td class="mono col-only">' + (e.end || "\u2014") + '</td>' +
+    '<td class="num col-only">' + (e.breakHrs === "" || e.breakHrs === undefined || e.breakHrs === null ? "\u2014" : fmtHours(parseFloat(e.breakHrs))) + '</td>' +
+    '<td class="num col-only">' + fmtHours(hours) + '</td>' +
+    '<td class="num center col-only">' + fmtHours(hw) + (toilBanked(e) ? '<div class="toil-badge">+' + fmtHours(toilBanked(e)) + ' TOIL</div>' : '') + '</td>' +
+    '<td class="num col-only">' + (e.rate === "" || e.rate === undefined || e.rate === null || e.rate === "" ? "\u2014" : "\u00A3" + parseFloat(e.rate).toFixed(2)) + '</td>' +
+    '<td class="num pay-cell">' + fmtPay(pay) + '</td>' +
+    '<td class="type-cell">' + typeTag + '</td>' +
     '<td class="notes-cell" title="' + escapeHtml(e.notes || "") + '">' + escapeHtml(e.notes || "") + '</td>' +
     '<td class="actions-cell"><div class="row-actions">' +
       '<button class="icon-btn" data-edit="' + e.id + '" title="Edit" aria-label="Edit entry on ' + fmtDate(e.date) + '">Edit</button>' +
@@ -680,7 +686,7 @@ function renderCopyForm(e) {
 }
 
 function renderEntryFormRow(e) {
-  return '<tr><td colspan="12" style="padding:0;border-bottom:none;">' + renderEntryForm(e) + '</td></tr>';
+  return '<tr class="form-row"><td colspan="12" style="padding:0;border-bottom:none;">' + renderEntryForm(e) + '</td></tr>';
 }
 
 function formPreviewText(e, existingId) {
