@@ -88,6 +88,14 @@ function fmtHrsDays(hours, signed) {
   return sign + fmtHours(a) + " hrs" + (a ? " (" + (Math.abs(days * 100 - Math.round(days * 100)) < 0.001 ? String(round2(days)) : days.toFixed(2)) + " day" + (Math.abs(days - 1) < 0.005 ? "" : "s") + ")" : "");
 }
 
+// "20 of 20 days used · 19 taken, 1 still to come": the total first, then the
+// split, left out when nothing is still to come.
+function leaveUsedText(takenH, toComeH, allowH) {
+  var num = function (h) { return fmtDays(h).split(" ")[0]; };
+  return num(takenH + toComeH) + " of " + fmtDays(allowH).split(" (")[0] + " used" +
+    (toComeH ? " \u00B7 " + num(takenH) + " taken, " + num(toComeH) + " still to come" : "");
+}
+
 /* ---- Allowance per year ---- */
 function leaveAllowance(year) {
   var all = state.settings.leaveYears || {}, own = all[String(year)];
@@ -178,23 +186,22 @@ function renderLeave() {
     '<p class="settings-help">Bank holidays are spotted automatically: a <b>Holiday</b> entry on a UK bank holiday (England &amp; Wales) comes off the bank holiday allowance, any other Holiday entry comes off your holiday days.</p>' +
   '</div>';
 
-  var holTotal = L.holAllowH;
   // Holiday left + TOIL balance: every day off you can still take (bank holidays are separate).
   var totalLeftH = L.holLeftH + L.toilBalance, dayH = leaveDayHours();
   var stats = '<div class="stat-grid">' +
     '<div class="card stat-card stat-wide"><div class="stat-label">Total days off left</div><div class="stat-value' + (totalLeftH < 0 ? " toil-neg" : "") + '">' + fmtDays(totalLeftH) + '</div>' +
       '<div class="stat-sub">Holiday left ' + fmtDays(L.holLeftH) + ' + TOIL ' + fmtDays(L.toilBalance) + ' · bank holidays not included · ' + year + ': TOIL earned ' + fmtDays(L.toil.banked) + ', used ' + fmtDays(L.toil.taken) + ' (' + fmtHrsNum(dayH) + ' hrs = 1 day)</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Holiday left</div><div class="stat-value' + (L.holLeftH < 0 ? " toil-neg" : "") + '">' + fmtDays(L.holLeftH) + '</div>' +
-      '<div class="stat-sub">' + fmtDays(L.hol.taken) + ' taken' + (L.hol.booked ? ' · ' + fmtDays(L.hol.booked) + ' booked' : '') + ' · of ' + fmtDays(holTotal) + '</div></div>' +
+      '<div class="stat-sub">' + leaveUsedText(L.hol.taken, L.hol.booked, L.holAllowH) + '</div></div>' +
     '<div class="card stat-card"><div class="stat-label">Bank holidays left</div><div class="stat-value' + (L.bankLeft < 0 ? " toil-neg" : "") + '">' + fmtDays(L.bankLeft * leaveDayHours()) + '</div>' +
-      '<div class="stat-sub">' + fmtDays(L.bank.taken * leaveDayHours()) + ' taken' + (L.bank.booked ? ' · ' + fmtDays(L.bank.booked * leaveDayHours()) + ' booked' : '') + ' · of ' + L.bankAllow + '</div></div>' +
+      '<div class="stat-sub">' + leaveUsedText(L.bank.taken * dayH, L.bank.booked * dayH, L.bankAllow * dayH) + '</div></div>' +
     '<div class="card stat-card"><div class="stat-label">TOIL balance</div><div class="stat-value' + (L.toilBalance < 0 ? " toil-neg" : "") + '" style="font-size:21px">' + fmtHrsDays(L.toilBalance) + '</div>' +
       '<div class="stat-sub">By 31 Dec ' + year + ' · ' + fmtHours(round2(L.toil.banked)) + ' hrs banked, ' + fmtHours(round2(L.toil.taken)) + ' hrs taken this year</div></div>' +
   '</div>';
 
   var bankRows = L.bankDays.map(function (b) {
     var e = b.entry, status;
-    if (e && e.type === "Holiday") status = '<span class="tag tag-Holiday">' + (b.future ? "Booked off" : "Off (holiday)") + '</span>';
+    if (e && e.type === "Holiday") status = '<span class="tag tag-Holiday">' + (b.future ? "Off (still to come)" : "Off (holiday)") + '</span>';
     else if (e && (e.type === "Warehouse" || e.type === "On Site")) status = '<span class="tag ' + TYPE_CLASS[e.type] + '">Worked · ' + e.type + '</span>';
     else if (e && e.type) status = '<span class="tag ' + (TYPE_CLASS[e.type] || "tag-none") + '">' + escapeHtml(e.type) + '</span>';
     else status = '<span class="tag tag-none">' + (b.future ? "Upcoming" : "Not logged") + '</span>';
@@ -204,7 +211,7 @@ function renderLeave() {
   var logRows = L.rows.map(function (r) {
     var cls = { holiday: "tag-Holiday", bank: "tag-Holiday", "toil-in": "tag-TOIL", "toil-out": "tag-TOIL" }[r.kind];
     return '<tr class="' + (r.future ? "leave-future" : "") + '">' +
-      '<td class="mono date-cell">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">booked</span>' : '') + '</td>' +
+      '<td class="mono date-cell">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">still to come</span>' : '') + '</td>' +
       '<td class="leave-what"><span class="tag ' + cls + '">' + r.label + '</span>' + ((r.note || r.e.notes) ? '<div class="leave-note" title="' + escapeHtml(r.note || r.e.notes) + '">' + escapeHtml(r.note || r.e.notes) + '</div>' : '') + '</td>' +
       '<td class="num">' + r.amount + '</td>' +
       '<td class="num">' + daysCell(r.holLeft) + '</td>' +
@@ -222,7 +229,7 @@ function renderLeave() {
     '</tbody></table></div></div>' +
     '<div class="section-title">Bank holidays ' + year + ' <span class="section-sub">England &amp; Wales</span></div>' +
     '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-bank-table"><thead><tr><th>Date</th><th>Bank holiday</th><th>You</th></tr></thead><tbody>' + bankRows + '</tbody></table></div></div>' +
-    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Booked = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
+    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Still to come = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
 }
 
 function attachLeaveEvents() {
