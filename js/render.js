@@ -434,9 +434,9 @@ function renderRangeBar() {
     '<div class="log-toolbar" style="margin-bottom:18px;">' +
       '<div class="btn-row">' +
         presetBtn("year", "This year") +
+        presetBtn("month", "This month") +
         presetBtn("quarter", "This quarter") +
         presetBtn("lastQuarter", "Last quarter") +
-        presetBtn("month", "This month") +
         presetBtn("all", "All time") +
       '</div>' +
       '<div class="filters">' +
