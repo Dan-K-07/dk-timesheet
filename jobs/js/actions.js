@@ -110,7 +110,7 @@ function releaseDocSources(d) {
 }
 
 /* ---------- Email an invoice ---------- */
-function emailDoc(d) {
+async function emailDoc(d) {
   var s = state.data.settings, t = docTotals(d), isInv = d.kind === "invoice";
   if (d.kind === "credit") return emailCredit(d);
   var subject = (isInv ? "Invoice " : "Quote ") + d.number + (d.title ? " – " + d.title : "") + (s.businessName ? " – " + s.businessName : "");
@@ -124,11 +124,11 @@ function emailDoc(d) {
   var mailto = "mailto:" + encodeURIComponent(d.client.email || "") + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
   // Download first, then open the email a moment later. Doing both at once
   // makes Safari drop the email.
-  if (!downloadDocPdf(d)) { openMailto(mailto); return; }
+  if (!(await downloadDocPdf(d))) { openMailto(mailto); return; }
   toast("PDF saved to your Downloads — attach " + docFileName(d) + " to the email.");
   setTimeout(function () { openMailto(mailto); }, 500);
 }
-function emailCredit(d) {
+async function emailCredit(d) {
   var s = state.data.settings, inv = byId(state.data.invoices, d.invoiceId);
   var subject = "Credit note " + d.number + (inv ? " for invoice " + inv.number : "") + (s.businessName ? " \u2013 " + s.businessName : "");
   var body = "Hi" + (d.client.contact ? " " + d.client.contact.split(" ")[0] : "") + ",\n\n" +
@@ -136,7 +136,7 @@ function emailCredit(d) {
     "Credit: " + money(docTotals(d).gross) + "\n" + (d.summary ? "Reason: " + d.summary + "\n" : "") + (d.status === "issued" ? creditSettleText(d) + "\n" : "") +
     "\nThanks,\n" + (s.yourName || s.businessName || "");
   var mailto = "mailto:" + encodeURIComponent(d.client.email || "") + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-  if (!downloadDocPdf(d)) { openMailto(mailto); return; }
+  if (!(await downloadDocPdf(d))) { openMailto(mailto); return; }
   toast("PDF saved to your Downloads \u2014 attach " + docFileName(d) + " to the email.");
   setTimeout(function () { openMailto(mailto); }, 500);
 }
@@ -542,6 +542,7 @@ var ACTIONS = {
   "open-job": function (id) { go("jobs", id); },
   "open-client": function (id) { go("clients", id); },
   "open-doc": function (id) { go("doc", id); },
+  "home-search-all": function () { state.jobSearch = state.homeSearch; state.jobFilter = "all"; go("jobs"); },
   "job-filter": function (id) { state.jobFilter = id; render(); },
   "inv-filter": function (id) { state.invFilter = id; render(); },
   "report-q": function (id) { state.reportQuarter = id; render(); },
@@ -680,7 +681,7 @@ var ACTIONS = {
 
   /* Quotes & invoices */
   // The PDF matches what's on screen, so any unsaved edits are saved first.
-  "doc-pdf": function (id) { saveBeforePdf(); if (downloadDocPdf(byId(state.data.invoices, id))) toast("PDF saved to your Downloads."); },
+  "doc-pdf": async function (id) { saveBeforePdf(); if (await downloadDocPdf(byId(state.data.invoices, id))) toast("PDF saved to your Downloads."); },
   "doc-print": function (id) { saveBeforePdf(); printDocPdf(byId(state.data.invoices, id)); },
   "doc-email": function (id) { saveBeforePdf(); emailDoc(byId(state.data.invoices, id)); },
   "doc-sent": function (id) { var d = byId(state.data.invoices, id); d.status = "sent"; d.sentDate = todayIso(); docJobs(d).forEach(refreshJobStatus); save(); render(); },
@@ -847,13 +848,6 @@ var ACTIONS = {
     var list = state.data.expenses.filter(function (e) { return inTaxYear(e.date, y) && (!cat || e.category === cat) && (!q || [e.merchant, e.desc, e.notes].join(" ").toLowerCase().indexOf(q) !== -1); });
     exportReceiptsZip(list, "Receipts-" + taxYearLabel(y).replace("/", "-") + ".zip");
   },
-  "exp-del": function (id) {
-    var e = byId(state.data.expenses, id);
-    if (e.invoiceId) { alert("This expense is on an invoice. Remove it from the invoice (or void the invoice) first."); return; }
-    if (!confirm("Delete this expense" + (e.receiptPath ? " and its receipt" : "") + "?")) return;
-    deleteReceipt(e.receiptPath);
-    state.data.expenses = state.data.expenses.filter(function (x) { return x.id !== id; }); save(); render();
-  },
   "exp-receipt": function (id) { viewReceipt(byId(state.data.expenses, id)); },
   "import-expenses": function () { document.getElementById("expImportFile").click(); },
   "export-expenses": function (id) { exportExpenses(parseInt(id, 10) || currentTaxYear()); },
@@ -867,12 +861,6 @@ var ACTIONS = {
     var rate = mileageChargeRate(m.date), it = { id: uid("i"), desc: journeyItemDesc(m, rate), qty: tripMiles(m), price: rate };
     j.items.push(it); m.itemId = it.id; render();
     toast("Added to this job's charges — press Save to keep it.");
-  },
-  "mile-del": function (id) {
-    var m = byId(state.data.mileage, id);
-    if (m.invoiceId) { alert("This journey is on an invoice. Remove it from the invoice first."); return; }
-    if (!confirm("Delete this journey?")) return;
-    state.data.mileage = state.data.mileage.filter(function (x) { return x.id !== id; }); save(); render();
   },
   "export-mileage": function (id) { exportMileage(parseInt(id, 10) || currentTaxYear()); },
 
@@ -942,6 +930,10 @@ document.addEventListener("input", function (ev) {
     var pos2 = el.selectionStart; render();
     var s2 = document.getElementById("expSearch"); if (s2) { s2.focus(); s2.setSelectionRange(pos2, pos2); }
   }
+  if (el.id === "homeSearch") {
+    state.homeSearch = el.value;
+    document.getElementById("homeResults").innerHTML = renderHomeResults();
+  }
   if (el.id === "jobSearch") {
     state.jobSearch = el.value;
     var pos = el.selectionStart; render();
@@ -985,6 +977,7 @@ document.addEventListener("submit", function (ev) {
 });
 document.addEventListener("keydown", function (ev) {
   if (modalOpen()) { if (ev.key === "Escape") dismissModal(); return; }
+  if (ev.target.id === "homeSearch" && ev.key === "Enter" && ev.target.value.trim()) { ev.preventDefault(); ACTIONS["home-search-all"](); return; }
   if (ev.target.id === "projectName" && ev.key === "Enter") { ev.preventDefault(); ACTIONS["project-create"](ev.target.getAttribute("data-id")); return; }
   if ((ev.ctrlKey || ev.metaKey) && ev.key === "s" && state.authed) {
     ev.preventDefault();

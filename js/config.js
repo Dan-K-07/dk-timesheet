@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============ Constants ============ */
-var APP_VERSION = "2.25.1"; // bump this whenever you change the app
+var APP_VERSION = "2.26.0"; // bump this whenever you change the app
 var TYPES = ["Warehouse", "On Site", "Holiday", "TOIL", "Sick", "Off"];
 var TYPE_CLASS = { "Warehouse": "tag-Warehouse", "On Site": "tag-OnSite", "Holiday": "tag-Holiday", "TOIL": "tag-TOIL", "Sick": "tag-Sick", "Off": "tag-Off" };
 var STORAGE_KEY = "dk_timesheet_entries_v1";
@@ -69,6 +69,7 @@ var state = {
   summaryPicked: "", // Summary: the range button pressed, or "custom" for typed dates; "" shows this year
   authed: false,
   user: null,
+  connected: false, // this visit has synced with the account and is listening for changes
   authChecking: true,
   authMode: "login",
   authNext: "",

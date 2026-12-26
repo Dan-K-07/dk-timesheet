@@ -42,7 +42,7 @@ async function loadDocuments() {
     var res = await sbClient.from(DOC_TABLE).select("*").eq("user_id", state.user.id).order("uploaded_at", { ascending: false });
     if (res.error) throw res.error;
     state.documents = res.data || [];
-    render();
+    renderUnlessTyping();
   } catch (e) {
     toast("Couldn't load documents: " + (e && e.message ? e.message : "unknown error"));
   }

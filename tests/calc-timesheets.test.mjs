@@ -4,7 +4,7 @@
 // now" record results that may not be what's wanted.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { timesheet, shift, plain, pence } from "./calc-helpers.mjs";
+import { loadApp, timesheet, shift, plain, pence } from "./calc-helpers.mjs";
 
 /* [hours, hours worked, pay, overtime] for one entry. */
 const figures = (app, e) => [app.computeHours(e), app.computeHoursWorked(e), app.computePay(e), app.computeOvertime(e)];
@@ -318,4 +318,21 @@ test("bills fall on their day, or the month's last day, and stop while paused", 
   assert.deepEqual(plain(app.paidOccurrences(bill(), "2026-01-01", "2026-04-30")), ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
   assert.deepEqual(plain(app.paidOccurrences(bill({ paused_periods: [{ from: "2026-02-10", to: "2026-03-10" }] }), "2026-01-01", "2026-04-30")), ["2026-01-31", "2026-03-31", "2026-04-30"]);
   assert.equal(app.paidOccurrences(bill({ frequency: "weekly", start_date: "2026-03-01" }), "2026-03-01", "2026-04-05").length, 6);
+});
+
+test("a new entry starts as today with the last shift's times, break, type and rate", () => {
+  const app = loadApp("timesheets");
+  app.todayIso = () => "2026-12-26";
+  app.state.lastRate = 12;
+  app.state.entries = [
+    shift("2026-12-20", "08:00", "17:00", { type: "Warehouse", rate: 14 }),
+    shift("2026-12-22", "07:00", "12:00", { id: "am", type: "Warehouse", rate: 15 }),
+    shift("2026-12-22", "13:00", "22:30", { id: "pm", type: "On Site", rate: 15.5, breakHrs: "0.75", notes: "Get-out", toilHrs: "1" }),
+    shift("2026-12-24", "", "", { type: "Off", rate: "" }),
+    shift("2027-01-01", "", "", { type: "Holiday", rate: 99 }),
+    shift("2027-01-05", "09:00", "10:00", { type: "On Site", rate: 88 })
+  ];
+  assert.deepEqual(plain(app.newEntry()), { date: "2026-12-26", start: "13:00", end: "22:30", breakHrs: "0.75", rate: 15.5, type: "On Site", notes: "", toilHrs: "" });
+  app.state.entries = [];
+  assert.deepEqual(plain(app.newEntry()), { date: "2026-12-26", start: "", end: "", breakHrs: "0.5", rate: 12, type: "Warehouse", notes: "", toilHrs: "" });
 });

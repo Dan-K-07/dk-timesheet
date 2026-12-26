@@ -123,6 +123,27 @@ function scheduleSyncPush() {
   clearTimeout(syncPushTimer);
   syncPushTimer = setTimeout(doSyncPush, 800);
 }
+/* Opened without a connection, or it dropped before the first sync finished:
+   pick up where that left off once there's a signal. Tried when the browser
+   says it's back, when the app comes to the front, and every 30 seconds. */
+var reconnectTimer = null;
+function reconnectSoon() {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(reconnect, 30000);
+}
+async function reconnect() {
+  clearTimeout(reconnectTimer);
+  if (!state.authed || state.connected || state.startingSession) return;
+  var session = null;
+  try { var res = await getSupabase().auth.getSession(); session = res.data && res.data.session; } catch (e) {}
+  if (!state.authed || state.connected || state.startingSession) return;
+  if (session) enterSession(session); else reconnectSoon();
+}
+// Redraw, unless that would wipe a form you're part way through.
+function renderUnlessTyping() {
+  if (state.authed && openFormChanged()) updateSyncStatusUI(); else render();
+}
+
 async function doSyncPush() {
   syncPushTimer = null;
   clearTimeout(syncRetryTimer);
@@ -137,6 +158,7 @@ async function doSyncPush() {
     state.syncStatus = "synced";
     state.lastSynced = new Date();
     showSyncMessage();
+    if (!state.connected) reconnect();
   } catch (e) {
     if (await handleRefused(e)) return;
     state.syncStatus = "error";
@@ -147,6 +169,7 @@ async function doSyncPush() {
   updateSyncStatusUI();
 }
 function retryUnsyncedNow() {
+  if (!state.connected) { reconnect(); return; }
   if (state.user && unsyncedFor(state.user.id) && !syncPushTimer) doSyncPush();
 }
 
@@ -210,7 +233,7 @@ function initAuth() {
   // time before reporting back, so don't leave the user on "Loading".
   setTimeout(function () {
     if (state.authChecking && hasStoredSession()) enterOfflineMode();
-  }, 4000);
+  }, window.navigator && navigator.onLine === false ? 300 : 4000);
   // Changes are sent 0.8s after the last edit. If the app is hidden first
   // (switching apps, locking the phone, closing the tab), send them now.
   document.addEventListener("visibilitychange", function () {
@@ -221,14 +244,7 @@ function initAuth() {
       retryUnsyncedNow();
     }
   });
-  window.addEventListener("online", function () {
-    retryUnsyncedNow();
-    if (state.authed && !state.user) {
-      client.auth.getSession().then(function (r) {
-        if (r.data && r.data.session) enterSession(r.data.session);
-      });
-    }
-  });
+  window.addEventListener("online", retryUnsyncedNow);
 }
 
 function handleAuthEvent(event, session) {
@@ -252,7 +268,7 @@ function handleAuthEvent(event, session) {
     return;
   }
   if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && session && state.authMode !== "reset") {
-    if (!state.user || state.user.id !== session.user.id) startSession(session.user);
+    if (!state.user || state.user.id !== session.user.id || !state.connected) startSession(session.user);
   }
 }
 
@@ -265,18 +281,22 @@ function enterOfflineMode() {
   state.authed = true;
   state.syncStatus = "error";
   render();
-  toast("Couldn't reach sync \u2014 showing your last saved data.");
+  toast(OFFLINE_NOTE, 5000);
+  reconnectSoon();
 }
+var OFFLINE_NOTE = "No connection. Carry on as normal \u2014 changes are saved here and sync when it\u2019s back.";
 
 async function startSession(user) {
   if (state.startingSession) return;
   state.startingSession = true;
+  state.connected = false;
+  var opened = state.authed; // already showing the saved copy: this is a reconnection
   state.user = { id: user.id, email: user.email };
   state.authed = true;
   state.authError = "";
   state.authInfo = "";
   state.syncStatus = "connecting";
-  render();
+  if (opened) updateSyncStatusUI(); else render();
   try {
     var pending = unsyncedFor(user.id);
     if (pending) {
@@ -292,6 +312,7 @@ async function startSession(user) {
       // choices become the account's.
       if (!got || (!hasAccountSettings(got.row) && hasCustomSettings())) await rowSync.push();
     }
+    state.connected = true;
     subscribeRealtime();
     subscribeDocRealtime();
     loadDocuments();
@@ -302,18 +323,20 @@ async function startSession(user) {
   } catch (e) {
     if (await handleRefused(e)) { state.startingSession = false; return; }
     state.syncStatus = "error";
-    toast("Couldn't reach sync (" + errMessage(e) + ") — showing your last saved data.");
+    if (!opened) toast(OFFLINE_NOTE, 5000);
+    reconnectSoon();
   }
   state.startingSession = false;
-  render();
+  if (opened) renderUnlessTyping(); else render();
 }
 
 function endSession() {
   unsubscribeAll();
   clearTimeout(syncPushTimer);
   clearTimeout(syncRetryTimer);
+  clearTimeout(reconnectTimer);
   syncPushTimer = syncRetryTimer = null;
-  state.authed = false;
+  state.authed = state.connected = false;
   state.user = null;
   state.syncStatus = "off";
   state.documents = [];

@@ -47,6 +47,10 @@ function attachEvents() {
   attachLeaveEvents();
 
   bindIf("addBtn", "click", function () { state.adding = true; state.editingId = null; state.copyingId = null; render(); scrollToForm(); });
+  bindIf("addShiftBtn", "click", function () {
+    state.tab = "log"; state.adding = true; state.editingId = state.copyingId = null;
+    render(); window.scrollTo(0, 0); scrollToForm();
+  });
   bindIf("emptyAdd", "click", function () { state.tab = "log"; state.adding = true; render(); scrollToForm(); });
   bindIf("emptyImport", "click", function () { document.getElementById("fileInput").click(); });
   bindIf("importBtn", "click", function () { document.getElementById("fileInput").click(); });
@@ -160,6 +164,7 @@ function attachEvents() {
       if (!confirm("Delete this entry? This can't be undone.")) return;
       state.entries = state.entries.filter(function (x) { return x.id !== id; });
       delete state.selectedIds[id];
+      state.editingId = null;
       save();
       render();
       toast("Entry deleted.");

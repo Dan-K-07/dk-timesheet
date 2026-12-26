@@ -102,7 +102,7 @@ function renderProjects(c) {
   var projects = state.data.projects.filter(function (p) { return p.clientId === c.id; });
   var jobs = state.data.jobs.filter(function (j) { return j.clientId === c.id; })
     .sort(function (a, b) { return (jobStartDate(b) || "") < (jobStartDate(a) || "") ? -1 : 1; });
-  var naming = state.projectNaming ? '<div class="project-new"><input class="field-input" id="projectName" data-id="' + attr(c.id) + '" placeholder="Project name, e.g. Monthly matches…" autocomplete="off">' +
+  var naming = state.projectNaming ? '<div class="project-new"><input class="field-input" id="projectName" aria-label="Project name" data-id="' + attr(c.id) + '" placeholder="Project name, e.g. Monthly matches…" autocomplete="off">' +
     btn("Create", "project-create", { id: c.id, cls: "btn-primary" }) + '<button class="icon-only" data-action="project-cancel" title="Cancel" aria-label="Cancel">✕</button></div>' : "";
   var cards = projects.map(function (p) {
     var mine = projectJobs(p), open = !!state.projectOpen[p.id];
@@ -126,7 +126,7 @@ function renderProjects(c) {
 
 // A date in the history table that you can click and change.
 function histDate(i, f) {
-  return '<input type="date" class="cell-date" data-bind="doc" data-id="' + attr(i.id) + '" data-field="' + f + '" data-rerender="1" value="' + attr(i[f] || "") + '" title="Click to change">';
+  return '<input type="date" class="cell-date" data-bind="doc" data-id="' + attr(i.id) + '" data-field="' + f + '" data-rerender="1" value="' + attr(i[f] || "") + '" title="Click to change" aria-label="' + ({ date: "Invoice date", due: "Due date", paidDate: "Date paid" })[f] + '">';
 }
 /* Every job for the client, with its invoice (if any). Sortable. */
 function renderClientHistory(c) {
@@ -224,10 +224,10 @@ function renderPrices() {
     return '<tr' + (p.active === false ? ' class="muted-row"' : "") + '>' +
       '<td class="c-wide">' + bound("product", p.id, "name", p.name, { label: "Product name", placeholder: "e.g. Day rate (10 hrs)…" }) + '</td>' +
       '<td class="c-full" data-label="Note">' + bound("product", p.id, "desc", p.desc, { label: "Product note", placeholder: "Optional note…" }) + '</td>' +
-      '<td class="qty-cell" data-label="Default qty">' + bound("product", p.id, "qty", p.qty, { num: true, cls: "num-input" }) + '</td>' +
-      '<td class="price-cell" data-label="Price">' + bound("product", p.id, "price", p.price, { num: true, cls: "num-input" }) + '</td>' +
-      '<td class="center" data-label="In use">' + bound("product", p.id, "active", p.active !== false, { type: "checkbox", rerender: true }) + '</td>' +
-      '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="product-delete" data-id="' + attr(p.id) + '" title="Delete">✕</button></td></tr>';
+      '<td class="qty-cell" data-label="Default qty">' + bound("product", p.id, "qty", p.qty, { label: "Default quantity", num: true, cls: "num-input" }) + '</td>' +
+      '<td class="price-cell" data-label="Price">' + bound("product", p.id, "price", p.price, { label: "Price", num: true, cls: "num-input" }) + '</td>' +
+      '<td class="center" data-label="In use">' + bound("product", p.id, "active", p.active !== false, { label: "In use", type: "checkbox", rerender: true }) + '</td>' +
+      '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="product-delete" data-id="' + attr(p.id) + '" title="Delete" aria-label="Delete">✕</button></td></tr>';
   }).join("");
   return '<div class="log-toolbar"><div class="settings-help">Day rates, half days, per diems, overtime — anything you charge regularly. Pick them on a job instead of typing them each time.</div>' +
     '<div class="btn-row">' + (list.length ? "" : btn("Add common rates", "products-starter")) + btn("＋ Add item", "product-add", { cls: "btn-primary" }) + '</div></div>' +
@@ -320,9 +320,9 @@ function renderDocPage(id) {
       return '<tr><td class="c-wide">' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
         '<td class="qty-cell c-half" data-label="Qty">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
         '<td class="price-cell c-half" data-label="Unit price">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">✕</button></td></tr>';
+        '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '" title="Remove line" aria-label="Remove line">✕</button></td></tr>';
     }).join("");
-    editor = '<div class="card job-card no-print"><div class="settings-title">Edit ' + (isInv ? "invoice" : "quote") + '</div>' +
+    editor = '<div class="card job-card no-print doc-edit"><div class="settings-title">Edit ' + (isInv ? "invoice" : "quote") + '</div>' +
       '<div class="form-grid">' +
         field(isInv ? "Invoice date" : "Quote date", bound("doc", d.id, "date", d.date, { type: "date", rerender: true })) +
         field(isInv ? "Due date" : "Valid until", bound("doc", d.id, "due", d.due, { type: "date", rerender: true })) +
@@ -385,9 +385,9 @@ function renderCreditPage(d) {
       return '<tr><td class="c-wide">' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
         '<td class="qty-cell c-half" data-label="Qty">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
         '<td class="price-cell c-half" data-label="Unit price">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">\u2715</button></td></tr>';
+        '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '" title="Remove line" aria-label="Remove line">\u2715</button></td></tr>';
     }).join("");
-    editor = '<div class="card job-card no-print"><div class="settings-title">Edit credit note</div>' +
+    editor = '<div class="card job-card no-print doc-edit"><div class="settings-title">Edit credit note</div>' +
       '<div class="lr-sub credit-help">Starts as a copy of ' + (inv ? escapeHtml(inv.number) : "the invoice") + '. Change the lines to what you\u2019re crediting: lower a quantity or price, or remove lines. Up to <b>' + money(left) + '</b> can be credited on this invoice.</div>' +
       '<div class="form-grid">' +
         field("Credit note date", bound("doc", d.id, "date", d.date, { type: "date", rerender: true })) +

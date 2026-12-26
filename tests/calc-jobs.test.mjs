@@ -103,3 +103,10 @@ test("a subscription started on the 31st is logged on each month's last day", ()
   const app = jobs();
   assert.deepEqual(plain(app.subNextDates({ start: "2026-01-31", frequency: "monthly" }, "2026-04-30")), ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
 });
+
+test("jobs still to do start with the next one, then no date, then the latest past one", () => {
+  const app = loadApp("jobs"), job = (id, start, end) => ({ id, dates: start ? [{ start, end: end || start }] : [] });
+  app.todayIso = () => "2026-12-26";
+  const groups = app.groupJobs([job("old", "2026-05-01"), job("later", "2027-02-01"), job("none"), job("on now", "2026-12-24", "2026-12-26"), job("recent", "2026-12-25"), job("next", "2026-12-31")]);
+  assert.deepEqual(plain(groups).map((g) => [g.label, g.jobs.map((j) => j.id)]), [["Coming up", ["on now", "next", "later"]], ["No date yet", ["none"]], ["Earlier", ["recent", "old"]]]);
+});

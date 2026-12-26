@@ -46,8 +46,9 @@ function makeClient(server, device) {
     }
     return q;
   }
-  const channel = { on() { return channel; }, subscribe() { return channel; } };
+  const channel = { on() { return channel; }, subscribe() { device.listening = (device.listening || 0) + 1; return channel; } };
   return { from: query, channel: () => channel, removeChannel() {}, realtime: { setAuth() {} }, auth: {
+    async getSession() { const s = JSON.parse(device.storage.get("dk_timesheet_auth_v1") || "null"); return { data: { session: s && s.user ? s : null } }; },
     // Like Supabase: with no signal the login is left behind.
     async signOut() { if (!device.online) return { error: { message: "Failed to fetch" } }; device.storage.delete("dk_timesheet_auth_v1"); return { error: null }; }
   } };

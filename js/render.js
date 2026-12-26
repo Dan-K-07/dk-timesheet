@@ -19,7 +19,7 @@ function render() {
     '<div class="shell' + (state.navOpen ? " nav-open" : "") + '">' + renderSidebar() +
     '<div class="nav-scrim" id="navScrim"></div>' +
     '<main class="main">' + renderMobileBar() + '<div class="main-inner">' +
-      '<div class="page-header"><div><h1 class="page-h1">' + t.label + '</h1><div class="page-sub">' + t.sub + '</div></div></div>' +
+      '<div class="page-header"><div><h1 class="page-h1">' + t.label + '</h1><div class="page-sub">' + t.sub + '</div></div>' + (state.tab === "summary" && state.entries.length ? '<button type="button" class="btn btn-primary add-shift" id="addShiftBtn">+ Add shift</button>' : "") + '</div>' +
       body + '</div></main>' + renderBottomNav() + '</div>'; } finally { render.busy = false; }
   attachEvents();
   fitTables();
@@ -199,7 +199,7 @@ function renderDocuments() {
   var filterBar = '<div class="log-toolbar">' +
     '<div class="btn-row"><b>' + state.documents.length + '</b>&nbsp;file' + (state.documents.length === 1 ? "" : "s") + '</div>' +
     '<div class="filters">' +
-      '<select id="docDateFilter" class="field-input">' +
+      '<select id="docDateFilter" class="field-input" aria-label="Show files for">' +
         '<option value="">All dates</option>' +
         '<option value="__none__"' + (state.docFilterDate === "__none__" ? " selected" : "") + '>General (no date)</option>' +
         uniqueDocDates() +
@@ -209,13 +209,16 @@ function renderDocuments() {
 
   var uploadCard = '<div class="card doc-upload">' +
     '<div class="form-grid">' +
-      '<div class="field full"><label>File</label><input type="file" id="docFile"></div>' +
-      '<div class="field"><label>Link to a date (optional)</label><input type="date" class="field-input" id="docDate"></div>' +
-      '<div class="field"><label>Label (optional)</label><input type="text" class="field-input" id="docLabel" placeholder="e.g. Fuel receipt…"></div>' +
+      '<div class="field full"><label for="docFile">File</label><input type="file" id="docFile"></div>' +
+      '<div class="field"><label for="docDate">Link to a date (optional)</label><input type="date" class="field-input" id="docDate"></div>' +
+      '<div class="field"><label for="docLabel">Label (optional)</label><input type="text" class="field-input" id="docLabel" placeholder="e.g. Fuel receipt…"></div>' +
     '</div>' +
     '<div class="btn-row"><button class="btn btn-primary" id="docUploadBtn"' + (state.docUploading ? " disabled" : "") + '>' + (state.docUploading ? "Uploading\u2026" : "Upload") + '</button></div>' +
   '</div>';
 
+  if (!state.connected && !docs.length) {
+    return filterBar + uploadCard + '<div class="card empty-state"><div class="big">No connection</div>Your documents show here once you\u2019re back online.</div>';
+  }
   if (!docs.length) {
     return filterBar + uploadCard + '<div class="card empty-state"><div class="big">No documents' + (state.docFilterDate ? " match this filter" : "") + '</div>Upload receipts, call sheets, risk assessments or photos above.</div>';
   }
@@ -261,15 +264,15 @@ function renderCalcResults(vals) {
 function renderRegionLoanPensionFields(vals) {
   var code = parseTaxCode(vals.taxCode), locked = code && code.valid;
   return '' +
-    '<div class="field full"><label>Tax code (optional)</label>' +
+    '<div class="field full"><label for="calcTaxCode">Tax code (optional)</label>' +
       '<input type="text" id="calcTaxCode" class="field-input tax-code-input" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 1257L" value="' + escapeHtml(vals.taxCode) + '">' +
       '<div id="taxCodeHint" class="tax-code-hint' + (code && !code.valid ? " bad" : "") + '">' + escapeHtml(describeTaxCode(code)) + '</div>' +
     '</div>' +
-    '<div class="field"><label>Region' + (locked ? ' <span class="exp-muted">(set by tax code)</span>' : '') + '</label><select id="calcRegion" class="field-input"' + (locked ? " disabled" : "") + '>' +
+    '<div class="field"><label for="calcRegion">Region' + (locked ? ' <span class="exp-muted">(set by tax code)</span>' : '') + '</label><select id="calcRegion" class="field-input"' + (locked ? " disabled" : "") + '>' +
       '<option value="ew"' + ((locked ? code.region : vals.region) !== "scotland" ? " selected" : "") + '>England / Wales / NI</option>' +
       '<option value="scotland"' + ((locked ? code.region : vals.region) === "scotland" ? " selected" : "") + '>Scotland</option>' +
     '</select></div>' +
-    '<div class="field"><label>Student loan</label><select id="calcLoanPlan" class="field-input">' +
+    '<div class="field"><label for="calcLoanPlan">Student loan</label><select id="calcLoanPlan" class="field-input">' +
       '<option value="">None</option>' +
       '<option value="plan1"' + (vals.loanPlan === "plan1" ? " selected" : "") + '>Plan 1</option>' +
       '<option value="plan2"' + (vals.loanPlan === "plan2" ? " selected" : "") + '>Plan 2</option>' +
@@ -277,12 +280,12 @@ function renderRegionLoanPensionFields(vals) {
       '<option value="plan5"' + (vals.loanPlan === "plan5" ? " selected" : "") + '>Plan 5</option>' +
       '<option value="postgrad"' + (vals.loanPlan === "postgrad" ? " selected" : "") + '>Postgraduate</option>' +
     '</select></div>' +
-    '<div class="field"><label>Pension contribution</label><select id="calcPensionMethod" class="field-input">' +
+    '<div class="field"><label for="calcPensionMethod">Pension contribution</label><select id="calcPensionMethod" class="field-input">' +
       '<option value="none"' + (vals.pensionMethod === "none" ? " selected" : "") + '>None</option>' +
       '<option value="sacrifice"' + (vals.pensionMethod === "sacrifice" ? " selected" : "") + '>Salary sacrifice (reduces tax &amp; NI)</option>' +
       '<option value="netpay"' + (vals.pensionMethod === "netpay" ? " selected" : "") + '>Net pay / relief at source (reduces tax only, approx.)</option>' +
     '</select></div>' +
-    '<div class="field"><label>Pension %</label><input type="number" step="0.5" min="0" max="100" id="calcPensionPct" class="field-input" value="' + (vals.pensionPct || 0) + '"' + (vals.pensionMethod === "none" ? " disabled" : "") + '></div>';
+    '<div class="field"><label for="calcPensionPct">Pension %</label><input type="number" step="0.5" min="0" max="100" id="calcPensionPct" class="field-input" value="' + (vals.pensionPct || 0) + '"' + (vals.pensionMethod === "none" ? " disabled" : "") + '></div>';
 }
 
 function renderPayCalcAnnual() {
@@ -290,7 +293,7 @@ function renderPayCalcAnnual() {
   var summaryTotal = summaryStats().totalPay;
   var inputs = '<div class="card calc-card">' +
     '<div class="form-grid">' +
-      '<div class="field full"><label>Gross annual pay (\u00A3)</label><input type="number" step="0.01" min="0" id="calcGross" class="field-input" value="' + (vals.gross || "") + '" placeholder="e.g. 28000"></div>' +
+      '<div class="field full"><label for="calcGross">Gross annual pay (\u00A3)</label><input type="number" step="0.01" min="0" id="calcGross" class="field-input" value="' + (vals.gross || "") + '" placeholder="e.g. 28000"></div>' +
       renderRegionLoanPensionFields(vals) +
     '</div>' +
     (summaryTotal > 0 ? '<div class="btn-row"><button class="btn btn-sm" id="calcUseSummary">Use Summary total pay (' + fmtPay(summaryTotal) + ')</button></div>' : "") +
@@ -440,9 +443,9 @@ function renderRangeBar() {
         presetBtn("all", "All time") +
       '</div>' +
       '<div class="filters">' +
-        '<input type="date" id="sumFrom" class="field-input" value="' + escapeHtml(state.summaryFrom) + '">' +
+        '<input type="date" id="sumFrom" class="field-input" aria-label="From" value="' + escapeHtml(state.summaryFrom) + '">' +
         '<span style="color:var(--ink-dim);font-size:13px;align-self:center;">to</span>' +
-        '<input type="date" id="sumTo" class="field-input" value="' + escapeHtml(state.summaryTo) + '">' +
+        '<input type="date" id="sumTo" class="field-input" aria-label="To" value="' + escapeHtml(state.summaryTo) + '">' +
         (hasRange ? '<button class="btn btn-sm" id="sumClear">Clear</button>' : '') +
       '</div>' +
     '</div>';
@@ -480,8 +483,8 @@ function renderLog() {
         '<button class="btn" id="exportXlsxBtn">Export Excel</button>' +
       '</div>' +
       '<div class="filters">' +
-        '<select id="filterMonth">' + monthSelect + '</select>' +
-        '<select id="filterType">' + typeSelect + '</select>' +
+        '<select id="filterMonth" aria-label="Month">' + monthSelect + '</select>' +
+        '<select id="filterType" aria-label="Type">' + typeSelect + '</select>' +
         '<button class="btn btn-sm" id="sortBtn">Date ' + (state.sortDir === "asc" ? "\u2191" : "\u2193") + '</button>' +
       '</div>' +
     '</div>';
@@ -563,7 +566,7 @@ function renderBulkBar(selCount) {
   function fieldRow(id, label, inputHtml) {
     return '<div class="bulk-field-row">' +
       '<label class="bulk-field-check"><input type="checkbox" class="bulk-field-on" id="' + id + '_on"> ' + label + '</label>' +
-      inputHtml +
+      inputHtml.replace(' id="', ' aria-label="' + label + '" id="') +
     '</div>';
   }
 
@@ -608,7 +611,6 @@ function renderRow(e) {
     '<td class="actions-cell"><div class="row-actions">' +
       '<button class="icon-btn" data-edit="' + e.id + '" title="Edit" aria-label="Edit entry on ' + fmtDate(e.date) + '">Edit</button>' +
       '<button class="icon-btn" data-copy="' + e.id + '" title="Copy this shift to other days" aria-label="Copy entry on ' + fmtDate(e.date) + ' to other days">Copy</button>' +
-      '<button class="icon-btn danger" data-delete="' + e.id + '" title="Delete" aria-label="Delete entry on ' + fmtDate(e.date) + '">Delete</button>' +
     '</div></td>' +
   '</tr>';
 }
@@ -619,23 +621,35 @@ function typeOptionsHtml(selected) {
   }).join("");
 }
 
-// The rate on your latest entry, for a browser that hasn't saved one yet.
-function latestRate() {
-  var last = null;
-  state.entries.forEach(function (e) { if (parseFloat(e.rate) > 0 && (!last || e.date > last.date)) last = e; });
-  return last ? last.rate : "";
+// The last shift you worked: Warehouse or On Site, up to today, so holiday
+// booked ahead doesn't count.
+function lastShift() {
+  var last = null, today = todayIso();
+  state.entries.forEach(function (e) {
+    if (!isWorkDay(e) || !e.date || e.date > today) return;
+    if (!last || e.date > last.date || (e.date === last.date && shiftOrder(last, e) < 0)) last = e;
+  });
+  return last;
+}
+// A new entry starts as today, with the times, break, type and rate of your last shift.
+function newEntry() {
+  var last = lastShift() || {}, brk = last.breakHrs, rate = parseFloat(last.rate) > 0 ? last.rate : state.lastRate || "";
+  return {
+    date: todayIso(), start: last.start || "", end: last.end || "", breakHrs: brk === undefined || brk === null ? "0.5" : brk,
+    rate: rate, type: last.type || TYPES[0], notes: "", toilHrs: ""
+  };
 }
 function renderEntryForm(existing) {
-  var e = existing || { date: "", start: "", end: "", breakHrs: "0.5", rate: state.lastRate || latestRate(), type: "Off", notes: "", toilHrs: "" };
+  var e = existing || newEntry();
   return '<div class="card entry-form" id="entryForm">' +
     '<div class="form-grid">' +
-      '<div class="field"><label>Date</label><input type="date" class="field-input" id="f_date" value="' + escapeHtml(e.date) + '"></div>' +
-      '<div class="field"><label>Start</label><input type="time" class="field-input" id="f_start" value="' + escapeHtml(e.start) + '"></div>' +
-      '<div class="field"><label>End</label><input type="time" class="field-input" id="f_end" value="' + escapeHtml(e.end) + '"></div>' +
-      '<div class="field"><label>Break (hh:mm)</label><input type="text" class="field-input" id="f_break" autocomplete="off" placeholder="00:30" value="' + escapeHtml(durationBox(e.breakHrs)) + '"></div>' +
-      '<div class="field"><label>Rate (\u00A3/hr)</label><input type="number" step="0.01" min="0" class="field-input" id="f_rate" value="' + escapeHtml(e.rate) + '"></div>' +
-      '<div class="field"><label>Type</label><select id="f_type" class="field-input">' + typeOptionsHtml(e.type) + '</select></div>' +
-      '<div class="field full"><label>Notes</label><input type="text" class="field-input" id="f_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
+      '<div class="field"><label for="f_date">Date</label><input type="date" class="field-input" id="f_date" value="' + escapeHtml(e.date) + '"></div>' +
+      '<div class="field"><label for="f_start">Start</label><input type="time" class="field-input" id="f_start" value="' + escapeHtml(e.start) + '"></div>' +
+      '<div class="field"><label for="f_end">End</label><input type="time" class="field-input" id="f_end" value="' + escapeHtml(e.end) + '"></div>' +
+      '<div class="field"><label for="f_break">Break (hh:mm)</label><input type="text" class="field-input" id="f_break" autocomplete="off" placeholder="00:30" value="' + escapeHtml(durationBox(e.breakHrs)) + '"></div>' +
+      '<div class="field"><label for="f_rate">Rate (\u00A3/hr)</label><input type="number" step="0.01" min="0" class="field-input" id="f_rate" value="' + escapeHtml(e.rate) + '"></div>' +
+      '<div class="field"><label for="f_type">Type</label><select id="f_type" class="field-input">' + typeOptionsHtml(e.type) + '</select></div>' +
+      '<div class="field full"><label for="f_notes">Notes</label><input type="text" class="field-input" id="f_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
       // Long shifts past midnight: shown when the shift starts at 00:00 (see updateToilRow).
       '<div class="field full cont-field" id="contRow" hidden><label class="copy-check"><input type="checkbox" id="f_cont"' + (continuesShift(e) ? " checked" : "") + ' data-saved="' + escapeHtml(e.cont || "") + '"> Carries on from the day before (one long shift) — every hour of this part is overtime</label></div>' +
       // Shown when the shift goes over your normal day (see updateToilRow in events.js).
@@ -645,10 +659,11 @@ function renderEntryForm(existing) {
           '<button type="button" class="btn btn-sm" id="toilNone">All paid</button><button type="button" class="btn btn-sm" id="toilAll">All as TOIL</button></div>' +
         '<div class="toil-split" id="toilSplit"></div></div>' +
     '</div>' +
-    '<div class="form-preview" id="formPreview">' + formPreviewText(e) + '</div>' +
+    '<div class="form-preview" id="formPreview">' + formPreviewText(e, existing ? existing.id : "") + '</div>' +
     '<div class="btn-row">' +
       '<button class="btn btn-primary" id="saveEntry" data-existing-id="' + (existing ? existing.id : "") + '">' + (existing ? "Save changes" : "Add entry") + '</button>' +
       '<button class="btn btn-ghost" id="cancelEntry">Cancel</button>' +
+      (existing ? '<button class="btn btn-ghost btn-danger form-delete" data-delete="' + existing.id + '">Delete entry</button>' : "") +
     '</div>' +
   '</div>';
 }
@@ -676,8 +691,8 @@ function renderCopyForm(e) {
     '<div class="copy-title">Copy shift</div>' +
     '<div class="copy-source">' + escapeHtml(shiftSummary(e)) + '</div>' +
     '<div class="form-grid">' +
-      '<div class="field"><label>Copy to</label><input type="date" class="field-input" id="c_from" value="' + next + '"></div>' +
-      '<div class="field"><label>Until (optional, for a run of days)</label><input type="date" class="field-input" id="c_to" value=""></div>' +
+      '<div class="field"><label for="c_from">Copy to</label><input type="date" class="field-input" id="c_from" value="' + next + '"></div>' +
+      '<div class="field"><label for="c_to">Until (optional, for a run of days)</label><input type="date" class="field-input" id="c_to" value=""></div>' +
       '<div class="field full copy-days" id="c_daysWrap" hidden><label>On these days</label><div class="copy-day-row">' + dayBoxes + '</div></div>' +
       '<div class="field full"><label class="copy-check"><input type="checkbox" id="c_skip" checked> Skip days that already have an entry</label>' +
         '<label class="copy-check"><input type="checkbox" id="c_notes" checked> Copy the notes too</label></div>' +
@@ -696,7 +711,11 @@ function renderEntryFormRow(e) {
 
 function formPreviewText(e, existingId) {
   var hours = computeHours(e), hw = computeHoursWorked(e), pay = computePay(e);
-  var out = 'Hours: <b>' + fmtHours(hours) + '</b> &nbsp; Worked: <b>' + fmtHours(hw) + '</b> &nbsp; Pay: <b>' + fmtPay(pay) + '</b>';
+  // A new entry is filled in for you, so say if that day has one already.
+  var same = existingId === "" && e.date ? state.entries.filter(function (x) { return x.date === e.date; }) : [];
+  var out = (same.length ? '<div class="form-note">Already logged for this day: ' + same.map(function (x) {
+    return escapeHtml([x.start || x.end ? (x.start || "?") + "\u2013" + (x.end || "?") : "", x.type].filter(Boolean).join(" ") || "an entry");
+  }).join(", ") + '. This adds another.</div>' : "") + 'Hours: <b>' + fmtHours(hours) + '</b> &nbsp; Worked: <b>' + fmtHours(hw) + '</b> &nbsp; Pay: <b>' + fmtPay(pay) + '</b>';
   if (e.type === "TOIL") {
     // Balance left after this TOIL day (not counting the entry being edited twice).
     var others = state.entries.filter(function (x) { return x.id !== existingId; });

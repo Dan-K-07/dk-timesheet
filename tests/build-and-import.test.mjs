@@ -67,7 +67,12 @@ test("a day exported to Excel comes back the same, in new and old Excel files", 
 
 test("Netlify publishes only the app files", () => {
   execFileSync(process.execPath, [join(root, "scripts/build.mjs"), "netlify"]);
-  assert.deepEqual(readdirSync(join(root, "dist")).sort(), ["css", "fonts", "index.html", "jobs", "js"]);
+  assert.deepEqual(readdirSync(join(root, "dist")).sort(), ["css", "fonts", "index.html", "jobs", "js", "sw.js"]);
+  // The app opens with no signal, so everything it needs to start has to be on the list.
+  for (const [dir, page] of [["", "index.html"], ["jobs", "jobs/index.html"]]) {
+    const worker = readFileSync(join(root, "dist", dir, "sw.js"), "utf8");
+    for (const [, src] of readFileSync(join(root, "dist", page), "utf8").matchAll(/(?:src|href)="((?!https:)[^"]+)"/g)) assert.ok(worker.includes('"' + src + '"'), src);
+  }
 });
 
 test("every script in both pages is our own file and exists, except Google sign-in", () => {

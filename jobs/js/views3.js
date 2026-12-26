@@ -48,7 +48,7 @@ function renderExpenses() {
       '<div><div class="stat-label">Annual subs</div><div class="mile-big accent">' + money(annual) + '<small>/yr</small></div></div>' +
     '</div>';
   var usedCats = uniqueValues(d.expenses, "category");
-  var filters = '<div class="card exp-filter"><input type="search" class="field-input search-input" id="expSearch" placeholder="Search by merchant, description or notes…" value="' + attr(state.expSearch || "") + '">' +
+  var filters = '<div class="card exp-filter"><input type="search" class="field-input search-input" id="expSearch" aria-label="Search expenses" placeholder="Search by merchant, description or notes…" value="' + attr(state.expSearch || "") + '">' +
     '<div class="chips">' + [""].concat(usedCats).map(function (c) {
       return '<button class="chip' + (c === cat ? " active" : "") + '" data-action="exp-cat" data-id="' + attr(c) + '">' + escapeHtml(c || "All") + '</button>';
     }).join("") + '</div></div>';
@@ -74,8 +74,7 @@ function renderExpenses() {
         '<td class="num c-end"><b>' + money(e.amount) + '</b>' + (vatOn() && num(e.vat) ? '<div class="lr-sub">VAT ' + money(e.vat) + '</div>' : "") +
           (e.receiptPath || e.receiptUrl ? '<div><button class="link-add rcpt-link" data-action="exp-receipt" data-id="' + attr(e.id) + '">' + icon("file") + ' Receipt</button></div>' : '<div class="lr-sub no-rcpt">no receipt</div>') + '</td>' +
         '<td class="c-half" data-label="Invoice">' + inv + '</td>' +
-        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "exp-edit", { id: e.id, cls: "btn-sm" }) +
-          '<button class="icon-only btn-danger" data-action="exp-del" data-id="' + attr(e.id) + '" title="Delete expense" aria-label="Delete expense">' + icon("bin") + '</button></div></td></tr>';
+        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "exp-edit", { id: e.id, cls: "btn-sm" }) + '</div></td></tr>';
     }).join("") || (open ? '<tr><td colspan="8" class="list-empty">No expenses match.</td></tr>' : "");
     return '<tbody><tr class="fy-row" tabindex="0" data-action="exp-year" data-id="' + y + '"><td class="c-main" colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
       ' <span class="lr-sub">' + list.length + ' expense' + (list.length === 1 ? "" : "s") + '</span></td><td class="num c-end"><b>' + money(yTotal) + '</b></td><td colspan="2" class="lr-sub c-full">' + (yBill ? money(yBill) + " to bill" : "") + '</td></tr>' + rows + '</tbody>';
@@ -110,8 +109,7 @@ function renderMileage() {
         '<td class="route-cell c-full">' + escapeHtml(m.from || "?") + ' <span class="arrow">→</span> ' + escapeHtml(m.to || "?") + '</td>' +
         '<td data-label="Leg"><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
         '<td class="num mile-num" data-label="Miles">' + r.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(r.value) + '</td>' +
-        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) +
-          '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete journey" aria-label="Delete journey">' + icon("bin") + '</button></div></td></tr>';
+        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '</div></td></tr>';
     }).join("");
     return '<tbody class="fy-group"><tr class="fy-row" tabindex="0" data-action="mile-year" data-id="' + y + '"><td class="c-main" colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
       ' <span class="lr-sub">' + info.rows.length + ' journey' + (info.rows.length === 1 ? "" : "s") + '</span></td><td class="num mile-num" data-label="Miles">' + info.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(info.value) + '</td>' +
