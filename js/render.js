@@ -424,7 +424,7 @@ function renderRangeBar() {
   var today = new Date();
   var presetValues = {
     all: { from: "", to: "" },
-    year: { from: today.getFullYear() + "-01-01", to: "" },
+    year: thisYearRange(),
     "3m": { from: isoDateFromParts(new Date(today.getFullYear(), today.getMonth() - 3, today.getDate())), to: "" },
     month: { from: today.getFullYear() + "-" + pad2(today.getMonth() + 1) + "-01", to: "" }
   };

@@ -203,6 +203,13 @@ test("the Excel export gives TOIL per year, or one total with carry-over on", ()
 
 /* ---- Summary and exports ---- */
 const today = new Date().getFullYear() + "-06-10";
+test("This year stops at 31 December and moves on at New Year", () => {
+  const app = timesheet([shift("2025-12-31", "09:00", "17:30"), shift("2026-01-01", "09:00", "17:30"), shift("2026-12-31", "09:00", "17:30"), shift("2027-01-01", "09:00", "17:30")]);
+  const show = (day) => { app.todayIso = () => day; app.useDefaultSummaryRange(); const s = app.summaryStats(); return [app.state.summaryFrom, app.state.summaryTo, s.totalHours, s.avgHours]; };
+  assert.deepEqual(show("2026-12-26"), ["2026-01-01", "2026-12-31", 16, 8]);
+  app.state.summaryPicked = "year"; // the button was pressed, and the page stayed open into January
+  assert.deepEqual(show("2027-01-01"), ["2027-01-01", "2027-12-31", 8, 8]);
+});
 const twoMonths = () => [shift("2026-05-06", "09:00", "17:30"), shift("2026-05-07", "09:00", "17:30"), shift("2026-06-10", "09:00", "17:30")];
 test("summary totals, averages and busiest month", () => {
   const s = timesheet(twoMonths()).summaryStats();

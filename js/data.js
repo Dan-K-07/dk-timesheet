@@ -56,10 +56,17 @@ function inSummaryRange(e) {
   if (state.summaryTo && e.date > state.summaryTo) return false;
   return true;
 }
-/* Summary shows this year until another range is picked. */
+/* This year on the Summary page: 1 January to 31 December of the current year. */
+function thisYearRange() {
+  var year = todayIso().slice(0, 4);
+  return { from: year + "-01-01", to: year + "-12-31" };
+}
+/* Summary shows this year until another range is picked. Worked out each time
+   the page is drawn, so it moves on by itself at New Year. */
 function useDefaultSummaryRange() {
-  if (state.summaryPicked) return;
-  state.summaryFrom = todayIso().slice(0, 4) + "-01-01"; state.summaryTo = "";
+  if (state.summaryPicked && state.summaryPicked !== "year") return;
+  var range = thisYearRange();
+  state.summaryFrom = range.from; state.summaryTo = range.to;
 }
 function summaryEntries() {
   if (!state.summaryFrom && !state.summaryTo) return state.entries;

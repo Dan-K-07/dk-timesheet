@@ -474,12 +474,12 @@ function scrollToForm() {
 
 function isoDateFromParts(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
 function applyPreset(name) {
-  state.summaryPicked = true;
+  state.summaryPicked = name === "year" ? "year" : true;
   var today = new Date();
   if (name === "all") {
     state.summaryFrom = ""; state.summaryTo = "";
   } else if (name === "year") {
-    state.summaryFrom = today.getFullYear() + "-01-01"; state.summaryTo = "";
+    useDefaultSummaryRange();
   } else if (name === "3m") {
     var d3 = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
     state.summaryFrom = isoDateFromParts(d3); state.summaryTo = "";
