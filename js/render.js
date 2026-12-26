@@ -210,7 +210,7 @@ function renderDocuments() {
     '<div class="form-grid">' +
       '<div class="field full"><label>File</label><input type="file" id="docFile"></div>' +
       '<div class="field"><label>Link to a date (optional)</label><input type="date" class="field-input" id="docDate"></div>' +
-      '<div class="field"><label>Label (optional)</label><input type="text" id="docLabel" placeholder="e.g. Fuel receipt…"></div>' +
+      '<div class="field"><label>Label (optional)</label><input type="text" class="field-input" id="docLabel" placeholder="e.g. Fuel receipt…"></div>' +
     '</div>' +
     '<div class="btn-row"><button class="btn btn-primary" id="docUploadBtn"' + (state.docUploading ? " disabled" : "") + '>' + (state.docUploading ? "Uploading\u2026" : "Upload") + '</button></div>' +
   '</div>';
@@ -240,7 +240,7 @@ function renderCalcResults(vals) {
   }
   var r = computeTakeHome(vals);
   function row(label, annual) {
-    return '<tr><td>' + label + '</td><td class="num">' + fmtPay(annual) + '</td><td class="num">' + fmtPay(annual / 12) + '</td><td class="num">' + fmtPay(annual / 52) + '</td></tr>';
+    return '<tr><td class="c-full">' + label + '</td><td class="num" data-label="Annual">' + fmtPay(annual) + '</td><td class="num" data-label="Monthly">' + fmtPay(annual / 12) + '</td><td class="num" data-label="Weekly">' + fmtPay(annual / 52) + '</td></tr>';
   }
   var effectiveRate = r.gross > 0 ? ((r.incomeTax + r.ni) / r.gross * 100) : 0;
   return '' +
@@ -249,13 +249,13 @@ function renderCalcResults(vals) {
       '<div class="card stat-card"><div class="stat-label">Take-home (monthly)</div><div class="stat-value" style="font-size:19px">' + fmtPay(r.net / 12) + '</div></div>' +
       '<div class="card stat-card"><div class="stat-label">Tax + NI rate</div><div class="stat-value" style="font-size:19px">' + effectiveRate.toFixed(1) + '%</div></div>' +
     '</div>' +
-    '<div class="card month-table"><table><thead><tr><th></th><th class="num">Annual</th><th class="num">Monthly</th><th class="num">Weekly</th></tr></thead><tbody>' +
+    '<div class="card month-table"><table class="cards"><thead><tr><th></th><th class="num">Annual</th><th class="num">Monthly</th><th class="num">Weekly</th></tr></thead><tbody>' +
       row("Gross pay", r.gross) +
       row("Income Tax", r.incomeTax) +
       row("National Insurance", r.ni) +
       (vals.loanPlan ? row("Student loan", r.loan) : "") +
       (vals.pensionMethod !== "none" ? row("Pension", r.pension) : "") +
-    '</tbody><tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td>Take-home pay</td><td class="num">' + fmtPay(r.net) + '</td><td class="num">' + fmtPay(r.net / 12) + '</td><td class="num">' + fmtPay(r.net / 52) + '</td></tr></tfoot></table></div>';
+    '</tbody><tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td class="c-full">Take-home pay</td><td class="num" data-label="Annual">' + fmtPay(r.net) + '</td><td class="num" data-label="Monthly">' + fmtPay(r.net / 12) + '</td><td class="num" data-label="Weekly">' + fmtPay(r.net / 52) + '</td></tr></tfoot></table></div>';
 }
 function renderRegionLoanPensionFields(vals) {
   var code = parseTaxCode(vals.taxCode), locked = code && code.valid;
@@ -315,20 +315,20 @@ function renderMonthlyTables(vals) {
     var totalGross = 0, totalNet = 0;
     var body = yearRows.map(function (r) {
       totalGross += r.gross; totalNet += r.net;
-      return '<tr><td class="m-label">' + monthLabel(r.key) + '</td>' +
-        '<td class="num">' + fmtPay(r.gross) + '</td>' +
-        '<td class="num">' + fmtPay(r.incomeTax) + '</td>' +
-        '<td class="num">' + fmtPay(r.ni) + '</td>' +
-        (showLoan ? '<td class="num">' + fmtPay(r.loan) + '</td>' : "") +
-        (showPension ? '<td class="num">' + fmtPay(r.pension) + '</td>' : "") +
-        '<td class="num">' + fmtPay(r.net) + '</td></tr>';
+      return '<tr><td class="m-label c-main">' + monthLabel(r.key) + '</td>' +
+        '<td class="num" data-label="Gross">' + fmtPay(r.gross) + '</td>' +
+        '<td class="num" data-label="Income Tax">' + fmtPay(r.incomeTax) + '</td>' +
+        '<td class="num" data-label="NI">' + fmtPay(r.ni) + '</td>' +
+        (showLoan ? '<td class="num" data-label="Loan">' + fmtPay(r.loan) + '</td>' : "") +
+        (showPension ? '<td class="num" data-label="Pension">' + fmtPay(r.pension) + '</td>' : "") +
+        '<td class="num c-end" data-label="Take-home">' + fmtPay(r.net) + '</td></tr>';
     }).join("");
     var colCount = 2 + (showLoan ? 1 : 0) + (showPension ? 1 : 0);
     return '<div class="section-title">Tax year ' + ty + '</div>' +
-      '<div class="card month-table"><table><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Income Tax</th><th class="num">NI</th>' +
+      '<div class="card month-table"><table class="cards"><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Income Tax</th><th class="num">NI</th>' +
       (showLoan ? '<th class="num">Loan</th>' : "") + (showPension ? '<th class="num">Pension</th>' : "") +
       '<th class="num">Take-home</th></tr></thead><tbody>' + body + '</tbody>' +
-      '<tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td>Total</td><td class="num">' + fmtPay(totalGross) + '</td><td colspan="' + colCount + '"></td><td class="num">' + fmtPay(totalNet) + '</td></tr></tfoot>' +
+      '<tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td class="c-main">Total</td><td class="num" data-label="Gross">' + fmtPay(totalGross) + '</td><td colspan="' + colCount + '"></td><td class="num c-end" data-label="Take-home">' + fmtPay(totalNet) + '</td></tr></tfoot>' +
       '</table></div>';
   }).join("");
 

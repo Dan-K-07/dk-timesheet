@@ -498,17 +498,17 @@ function renderJobs() {
   }).join("") + '</div>';
   var rows = list.map(function (j) {
     return '<tr class="link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
-      '<td class="date-cell">' + jobDateText(j) + '</td>' +
-      '<td><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
-      '<td>' + escapeHtml(clientName(j.clientId)) + '</td>' +
-      '<td>' + statusTag(j.status) + '</td>' +
-      '<td class="num">' + money(jobNet(j)) + '</td></tr>';
+      '<td class="date-cell c-half">' + jobDateText(j) + '</td>' +
+      '<td class="c-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
+      '<td class="c-full c-last">' + escapeHtml(clientName(j.clientId)) + '</td>' +
+      '<td class="c-half c-right">' + statusTag(j.status) + '</td>' +
+      '<td class="num c-end">' + money(jobNet(j)) + '</td></tr>';
   }).join("");
   return '<div class="log-toolbar">' +
       '<input type="search" class="field-input search-input" id="jobSearch" placeholder="Search jobs, venues, clients, PO…" value="' + attr(state.jobSearch) + '">' +
       '<div class="btn-row">' + btn("Import CSV", "import-jobs") + btn("Export CSV", "export-jobs") + btn("＋ New job", "new-job", { cls: "btn-primary" }) + '</div>' + jobsImportInput() +
     '</div>' + chips +
-    '<div class="card log-table-wrap"><table class="log-table"><thead><tr><th>Date</th><th>Job</th><th>Client</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>' +
+    '<div class="card log-table-wrap"><table class="log-table cards"><thead><tr><th>Date</th><th>Job</th><th>Client</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="5" class="list-empty">No jobs match.</td></tr>') + '</tbody></table></div>';
 }
 
@@ -544,11 +544,11 @@ function renderJobPage(id) {
     var locked = !!it.invoiceId;
     var inv = locked ? byId(state.data.invoices, it.invoiceId) : null;
     return '<tr' + (locked ? ' class="locked"' : "") + '>' +
-      '<td>' + (locked ? escapeHtml(it.desc) + '<div class="lr-sub">' + (it.invoiceId === "old-system" ? "Invoiced in your old system" : "On " + escapeHtml(inv ? inv.number : "an invoice")) + '</div>' : bound("job-items", j.id, "desc", it.desc, { label: "Description", sub: it.id, placeholder: "Description…" })) + '</td>' +
-      '<td class="qty-cell">' + (locked ? it.qty : bound("job-items", j.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
-      '<td class="price-cell">' + (locked ? money(it.price) : bound("job-items", j.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
-      '<td class="num" data-line-total="' + attr(it.id) + '">' + money(lineNet(it)) + '</td>' +
-      '<td class="actions-cell">' + (locked ? "" : '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-item-del" data-id="' + attr(j.id) + '" data-sub="' + attr(it.id) + '" title="Remove line">✕</button>') + '</td></tr>';
+      '<td class="c-wide">' + (locked ? escapeHtml(it.desc) + '<div class="lr-sub">' + (it.invoiceId === "old-system" ? "Invoiced in your old system" : "On " + escapeHtml(inv ? inv.number : "an invoice")) + '</div>' : bound("job-items", j.id, "desc", it.desc, { label: "Description", sub: it.id, placeholder: "Description…" })) + '</td>' +
+      '<td class="qty-cell" data-label="Qty">' + (locked ? it.qty : bound("job-items", j.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
+      '<td class="price-cell" data-label="Unit price">' + (locked ? money(it.price) : bound("job-items", j.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
+      '<td class="num c-total" data-label="Total" data-line-total="' + attr(it.id) + '">' + money(lineNet(it)) + '</td>' +
+      '<td class="actions-cell c-x">' + (locked ? "" : '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-item-del" data-id="' + attr(j.id) + '" data-sub="' + attr(it.id) + '" title="Remove line">✕</button>') + '</td></tr>';
   }).join("");
 
   var todos = (j.todos || []).map(function (t) {
@@ -579,10 +579,10 @@ function renderJobPage(id) {
     '</div>' +
     '<div class="section-title">Schedule</div><div class="card job-card cal-card">' + (dates || '<div class="list-empty">No dates yet.</div>') +
       '<button class="link-add" data-action="job-date-add" data-id="' + attr(j.id) + '">＋ Add Another Calendar Entry</button></div>' +
-    '<div class="section-title">Charges</div><div class="card items-card"><div class="log-table-wrap"><table class="log-table items-table">' +
+    '<div class="section-title">Charges</div><div class="card items-card"><div class="log-table-wrap"><table class="log-table items-table cards">' +
       '<thead><tr><th>Description</th><th class="qty-cell">Qty</th><th class="price-cell">Unit price</th><th class="num">Total</th><th class="actions-col"></th></tr></thead>' +
       '<tbody>' + (items || '<tr><td colspan="5" class="list-empty">No charges yet. Add a line or pick from your price list.</td></tr>') + '</tbody>' +
-      '<tfoot><tr><td colspan="3" class="num">Job total' + (vatOn() ? " (net)" : "") + '</td><td class="num" id="jobTotal">' + money(jobNet(j)) + '</td><td></td></tr></tfoot></table></div>' +
+      '<tfoot><tr><td colspan="3" class="num c-main">Job total' + (vatOn() ? " (net)" : "") + '</td><td class="num c-end" id="jobTotal">' + money(jobNet(j)) + '</td><td></td></tr></tfoot></table></div>' +
       '<div class="btn-row items-actions">' + btn("＋ Add line", "job-item-add", { id: j.id, cls: "btn-sm" }) +
         (products.length ? '<select class="field-input" data-action-change="job-item-product" data-id="' + attr(j.id) + '"><option value="">＋ Add from price list…</option>' +
           products.map(function (p) { return '<option value="' + attr(p.id) + '">' + escapeHtml(p.name) + ' · ' + money(p.price) + '</option>'; }).join("") + '</select>'
