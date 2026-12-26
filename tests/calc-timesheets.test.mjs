@@ -135,6 +135,12 @@ test("holiday comes off the year's days, bank holidays come off their own", () =
   assert.deepEqual([y.hol.taken / 8, y.hol.booked / 8, y.bankLeft], [1.5, 1, 7]);
   assert.equal(y.toilBalance, 0); // 2025's 2.5 hours stay in 2025
 });
+test("days used are shown as a total first, then what's still to come", () => {
+  const app = timesheet([]);
+  assert.equal(app.leaveUsedText(19 * 8, 8, 20 * 8), "20 of 20 days used \u00B7 19 taken, 1 still to come");
+  assert.equal(app.leaveUsedText(57.5, 8, 64), "8.19 of 8 days used \u00B7 7.19 taken, 1 still to come");
+  assert.equal(app.leaveUsedText(0, 0, 160), "0 of 20 days used");
+});
 // 2025 ends 2.5 hours up, 2026 ends 5.5 hours down (2.5 banked, 8 taken).
 const toilYears = (settings) => timesheet([shift("2025-06-10", "08:00", "19:00", { toilHrs: "2.5" }),
   shift("2026-06-10", "08:00", "19:00", { toilHrs: "2.5" }), shift("2026-06-11", "", "", { type: "TOIL", breakHrs: "" })], settings);
