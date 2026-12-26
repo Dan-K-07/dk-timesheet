@@ -40,13 +40,16 @@ The NUC can only see files it put there itself (`drive.file` permission), nothin
 Set up once:
 1. In [Google Cloud](https://console.cloud.google.com/projectcreate) make a project called **DK Backups**. Keep it separate from **DK Jobs**, which is in Testing: sign-ins to a Testing project stop after 7 days.
 2. Turn on the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) in it.
-3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview): Get started, name **DK Backups**, audience **External**. Then **Audience → Publish app**, so it says "In production".
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview): Get started, name **DK Backups**, audience **Internal** (this is how it's set up now: only accounts in Dan's Google Workspace can sign in, and nothing needs publishing). With an ordinary Gmail account Internal isn't offered: choose **External**, then **Audience → Publish app**, so it says "In production".
 4. **Clients → Create client**, type **TVs and Limited Input devices**. Copy the client ID and secret.
 5. On the NUC run `dk-backup drive` and follow the prompts. The sign-in is saved only in `/etc/dk-backup/google-drive.json`.
 
 To cut it off: [Google account → Third-party connections](https://myaccount.google.com/connections), remove DK Backups.
 
 **If the NUC is gone:** download a backup from Drive. On any computer with GnuPG, `gpg -d NAME.tar.gpg | tar x` and the encryption password opens it. Then carry on from step 2 below.
+
+## Alert
+Healthchecks.io is told "worked" or "failed" after each run, and emails if a run fails or doesn't happen. It gets no data. The address is saved in `/etc/dk-backup/alert-url`; change it with `dk-backup alerts`.
 
 Tests: see the top of `scripts/backup/test_drive.py`.
 
