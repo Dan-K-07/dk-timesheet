@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============ Constants ============ */
-var APP_VERSION = "2.23.0"; // bump this whenever you change the app
+var APP_VERSION = "2.24.0"; // bump this whenever you change the app
 var TYPES = ["Warehouse", "On Site", "Holiday", "TOIL", "Sick", "Off"];
 var TYPE_CLASS = { "Warehouse": "tag-Warehouse", "On Site": "tag-OnSite", "Holiday": "tag-Holiday", "TOIL": "tag-TOIL", "Sick": "tag-Sick", "Off": "tag-Off" };
 var STORAGE_KEY = "dk_timesheet_entries_v1";
@@ -66,6 +66,7 @@ var state = {
   theme: null,
   summaryFrom: "",
   summaryTo: "",
+  summaryPicked: false, // true once a date range is chosen; until then Summary shows this year
   authed: false,
   user: null,
   authChecking: true,

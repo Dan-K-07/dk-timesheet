@@ -9,6 +9,7 @@ function render() {
     attachGateEvents();
     return;
   }
+  useDefaultSummaryRange();
   var body = state.tab === "summary" ? renderSummary() : state.tab === "docs" ? renderDocuments() : state.tab === "calc" ? renderPayCalc() : state.tab === "expenses" ? renderExpenses() : state.tab === "settings" ? renderSettings() : state.tab === "leave" ? renderLeave() : renderLog();
   var t = currentTab();
   // Swapping the page out blurs the focused box, which fires its change
@@ -361,7 +362,7 @@ function renderSummary() {
   if (!s.entryCount) {
     return rangeBar + '<div class="card empty-state" style="padding:40px 20px;">' +
       '<div class="big">No entries in this range</div>' +
-      'Try a wider date range, or clear it to see everything.' +
+      'Try a wider date range, or press All time to see everything.' +
     '</div>';
   }
 
@@ -420,7 +421,6 @@ function renderToilCards() {
 }
 
 function renderRangeBar() {
-  var hasRange = !!(state.summaryFrom || state.summaryTo);
   var today = new Date();
   var presetValues = {
     all: { from: "", to: "" },
@@ -431,16 +431,18 @@ function renderRangeBar() {
   function isActive(name) {
     return presetValues[name].from === state.summaryFrom && presetValues[name].to === state.summaryTo;
   }
+  // Clear goes back to This year, so it only shows for another range.
+  var hasRange = !!(state.summaryFrom || state.summaryTo) && !isActive("year");
   function presetBtn(name, label) {
     return '<button class="btn btn-sm' + (isActive(name) ? ' btn-primary' : '') + '" data-preset="' + name + '">' + label + '</button>';
   }
   return '' +
     '<div class="log-toolbar" style="margin-bottom:18px;">' +
       '<div class="btn-row">' +
-        presetBtn("all", "All time") +
         presetBtn("year", "This year") +
         presetBtn("3m", "Last 3 months") +
         presetBtn("month", "This month") +
+        presetBtn("all", "All time") +
       '</div>' +
       '<div class="filters">' +
         '<input type="date" id="sumFrom" class="field-input" value="' + escapeHtml(state.summaryFrom) + '">' +

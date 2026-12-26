@@ -42,7 +42,7 @@ function exportXLSX() {
       computeOvertime(e) ? Number(computeOvertime(e).toFixed(2)) : "", toilBanked(e) ? Number(toilBanked(e).toFixed(2)) : ""
     ]);
   });
-  var stats = summaryStats();
+  var stats = exportStats();
   var summaryRows = [
     ["Summary Dashboard"], [],
     ["Total Hours", "Total Pay", "Avg Hours/Month", "Avg Pay/Month", "Busiest Month"],
@@ -73,6 +73,14 @@ function exportXLSX() {
   var wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   var blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   offerDownload(blob, "DK_Timesheet.xlsx");
+}
+/* The Excel file holds every entry, so its Summary sheet covers everything too,
+   unless a date range has been picked on the Summary page. */
+function exportStats() {
+  if (state.summaryPicked) return summaryStats();
+  var from = state.summaryFrom, to = state.summaryTo;
+  state.summaryFrom = ""; state.summaryTo = "";
+  try { return summaryStats(); } finally { state.summaryFrom = from; state.summaryTo = to; }
 }
 function downloadBlob(blob, filename) {
   var url = URL.createObjectURL(blob);

@@ -70,9 +70,9 @@ function attachEvents() {
   });
   bindIf("cancelEntry", "click", function () { state.adding = false; state.editingId = null; render(); });
 
-  bindIf("sumFrom", "change", function (ev) { state.summaryFrom = ev.target.value; render(); });
-  bindIf("sumTo", "change", function (ev) { state.summaryTo = ev.target.value; render(); });
-  bindIf("sumClear", "click", function () { state.summaryFrom = ""; state.summaryTo = ""; render(); });
+  bindIf("sumFrom", "change", function (ev) { state.summaryPicked = true; state.summaryFrom = ev.target.value; render(); });
+  bindIf("sumTo", "change", function (ev) { state.summaryPicked = true; state.summaryTo = ev.target.value; render(); });
+  bindIf("sumClear", "click", function () { state.summaryPicked = false; render(); });
   document.querySelectorAll("[data-preset]").forEach(function (btn) {
     btn.addEventListener("click", function () { applyPreset(btn.getAttribute("data-preset")); });
   });
@@ -474,6 +474,7 @@ function scrollToForm() {
 
 function isoDateFromParts(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
 function applyPreset(name) {
+  state.summaryPicked = true;
   var today = new Date();
   if (name === "all") {
     state.summaryFrom = ""; state.summaryTo = "";
