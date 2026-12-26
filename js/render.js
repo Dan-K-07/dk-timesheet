@@ -404,11 +404,11 @@ function renderSummary() {
     '<p class="footnote">Months are calendar months (1st\u2013last day), grouped from whatever dates are in All Data \u2014 add or import entries and this updates on its own.</p>';
 }
 
-// TOIL balance (all time, not just the date range above).
+// TOIL balance: this year's, or all time if TOIL carries over (never the date range above).
 function renderToilCards() {
-  var t = toilTotals();
+  var year = todayIso().slice(0, 4), t = toilTotals(toilYearEntries(year));
   if (!t.earned && !t.used) return "";
-  return '<div class="section-title">TOIL <span class="section-sub">time off in lieu \u00B7 all time</span></div>' +
+  return '<div class="section-title">TOIL <span class="section-sub">time off in lieu \u00B7 ' + (toilCarriesOver() ? 'all time' : year) + '</span></div>' +
     '<div class="stat-grid">' +
       '<div class="card stat-card"><div class="stat-label">TOIL balance</div><div class="stat-value' + (t.balance < 0 ? " toil-neg" : "") + '">' + fmtToil(t.balance) + '</div><div class="stat-sub">' + (t.balance > 0 ? "Left to take" : t.balance < 0 ? "Taken more than banked" : "All taken") + '</div></div>' +
       '<div class="card stat-card"><div class="stat-label">Banked</div><div class="stat-value" style="font-size:19px">' + fmtToil(t.earned) + '</div><div class="stat-sub">Overtime kept as TOIL</div></div>' +
@@ -689,7 +689,7 @@ function formPreviewText(e, existingId) {
   if (e.type === "TOIL") {
     // Balance left after this TOIL day (not counting the entry being edited twice).
     var others = state.entries.filter(function (x) { return x.id !== existingId; });
-    var left = toilTotals(others).balance - toilUsed(e);
+    var left = toilTotals(toilYearEntries((e.date || todayIso()).slice(0, 4), others)).balance - toilUsed(e);
     out += '<br>Uses <b>' + fmtToil(toilUsed(e)) + '</b> of TOIL \u00B7 balance after: <b' + (left < 0 ? ' class="toil-neg"' : '') + '>' + fmtToil(left) + '</b>';
   }
   return out;
