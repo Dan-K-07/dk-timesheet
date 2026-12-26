@@ -224,12 +224,12 @@ document.addEventListener("click", function (ev) {
   main.focus();
 });
 
-function toast(msg) {
+function toast(msg, ms) {
   var t = document.getElementById("toast");
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toast._t);
-  toast._t = setTimeout(function () { t.classList.remove("show"); }, 2400);
+  toast._t = setTimeout(function () { t.classList.remove("show"); }, ms || 2400);
 }
 
 function isSelected(id) { return !!state.selectedIds[id]; }

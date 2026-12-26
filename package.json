@@ -5,6 +5,7 @@
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "build:timesheets": "node scripts/build.mjs timesheets",
     "build:jobs": "node scripts/build.mjs jobs"
   }
