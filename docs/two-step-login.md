@@ -15,21 +15,22 @@ Do it in this order. Nothing can lock you out until step 5.
 
 1. Let every device finish syncing (the sync label says "Synced"). Turning this on logs the other devices out. Anything unsent is kept on the device and goes up at the next login there.
 2. On one device: Timesheet → Settings → **Two-step login**. Name the first authenticator, scan the code, enter the 6 digits.
-3. Add a **second authenticator that doesn't depend on the first**, e.g. the phone and a password manager on a computer. Two apps on one phone don't count. Neither does the same iCloud account on two devices, if losing that account would lose both.
-4. Prove both work: log out and in with a code from the first, then again with a code from the second. Then log in with a code on every device and site you use.
-5. Check there's a good backup (`dk-backup status` on the NUC), then run the lock. The steps are at the top of the SQL file. It refuses to run if there are fewer than two authenticators. The list it shows at the end should say `true` on every line.
+3. Make sure losing one device doesn't lose the codes. Dan uses one authenticator, **Apple Passwords**, which copies its codes to all their Apple devices, so losing the phone is covered. Losing the Apple account isn't: then the Supabase dashboard is the way back in (below). An app that keeps its codes on one device needs a second authenticator.
+4. Log in with a code on every device and site you use. Then check you can log in to the [Supabase dashboard](https://supabase.com/dashboard) without needing anything that's only in Apple Passwords.
+5. Check there's a good backup (`dk-backup status` on the NUC), then run the lock. The steps are at the top of the SQL file. It refuses to run if a login has no authenticator. The list it shows at the end should say `true` on every line.
 6. Afterwards, on each app: check data loads, save a change, and open a receipt.
 
 ## Getting back in
 | What happened | What to do |
 |---|---|
-| Lost one authenticator | Log in with a code from the other. Settings → Two-step login → remove the lost one, then add a new one. |
-| Lost both | [Supabase](https://supabase.com/dashboard) → the project → Authentication → Users → your user → **Remove MFA factors**. Log in with your password; the app has you set up a new one before showing anything. Then add a second. |
+| Lost the phone | Open Passwords on another Apple device and use the code there. |
+| Lost one of two authenticators | Log in with a code from the other. Settings → Two-step login → remove the lost one, then add a new one. |
+| Lost every code (e.g. locked out of the Apple account) | [Supabase](https://supabase.com/dashboard) → the project → Authentication → Users → your user → **Remove MFA factors**. Log in with your password; the app has you set up a new one before showing anything. |
 | Forgot the password | "Forgot password?" on the timesheet. It asks for a code before the new password. |
 | Codes always refused | Set the phone's clock to automatic. |
 | Something's wrong with the lock | Undo it (below). |
 
-Supabase's own login is the last way back in, so it needs a strong password of its own and its own second step, with its recovery details kept somewhere other than the phone. If "Remove MFA factors" isn't there, this in the SQL Editor should do the same: `delete from auth.mfa_factors;` (it removes every authenticator on every login).
+Supabase's own login is the last way back in, so it needs a strong password of its own and its own second step, with its password and recovery details also kept somewhere outside Apple Passwords. Otherwise losing the Apple account loses both. If "Remove MFA factors" isn't there, this in the SQL Editor should do the same: `delete from auth.mfa_factors;` (it removes every authenticator on every login).
 
 ## Undo the lock
 Supabase → SQL Editor, role `postgres`. No data is touched. The apps still ask for a code while an authenticator is set up.

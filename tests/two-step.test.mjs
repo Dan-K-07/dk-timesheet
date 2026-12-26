@@ -116,6 +116,12 @@ for (const app of ["timesheets", "jobs"]) {
   });
 }
 
+test("the lock won't run while a login has no authenticator, and one is enough", () => {
+  const sql = readFileSync(join(root, "supabase", "migrations", "20261226120000_two_step_login.sql"), "utf8");
+  assert.match(sql, /f\.status = 'verified'\) < 1;/);
+  assert.ok(sql.indexOf("raise exception") < sql.indexOf("create policy"));
+});
+
 test("every table in the database has the login code rule", () => {
   const dir = join(root, "supabase", "migrations");
   const sql = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n").replace(/^\s*--.*$/gm, "");

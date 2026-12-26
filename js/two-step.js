@@ -166,7 +166,7 @@ function renderTwoStepGate() {
       gateMessage() +
       '<button type="submit" class="btn btn-primary auth-submit"' + (state.authBusy ? " disabled" : "") + '>' + (state.authBusy ? "Checking\u2026" : "Continue") + '</button>' +
     '</form>' +
-    '<p class="gate-info">Lost your phone? Use the code from your second device.</p>' + back;
+    '<p class="gate-info">Lost your phone? Codes in Apple Passwords are on your other Apple devices too.</p>' + back;
 }
 function codeBox(id, value, disabled) {
   return '<input type="text" id="' + id + '" class="field-input auth-input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" value="' +
@@ -193,7 +193,7 @@ function twoStepBody() {
   var intro = !list.length
     ? "Logging in will need your password and a 6-digit code from an authenticator app, such as Apple Passwords, Google Authenticator or 1Password. You\u2019re only asked when you log in, not each time you open the app." + (setup ? "" : " Turning it on logs out your other devices; anything they haven\u2019t sent yet is kept and goes up when you log back in.")
     : list.length === 1
-      ? "<b>On, with one device.</b> Add a second one now. If you lose the only one, you can\u2019t log in."
+      ? "<b>On.</b> If this app copies its codes to your other devices, as Apple Passwords does, one is enough. If it\u2019s only on one device, add a second in case you lose it."
       : "<b>On.</b> A code from any of these works. Keep at least two, so losing one doesn\u2019t lock you out.";
   var rows = list.map(function (f) {
     var name = f.friendly_name || "Authenticator";
@@ -287,7 +287,7 @@ async function confirmAuthenticator(typed) {
   forgetTwoStep();
   var now = await getSupabase().auth.getSession(), session = now.data && now.data.session;
   if (session) useNewToken(session);
-  toast(first ? "Two-step login is on. Your other devices will ask you to log in again. Now add a second device in Settings." : "Added. A code from either device works.", 6000);
+  toast(first ? "Two-step login is on. Your other devices will ask you to log in again." : "Added. A code from either device works.", 6000);
   if (setup && session) enterSession(session); else paintTwoStep();
 }
 
