@@ -305,7 +305,7 @@ function render() {
 
 function renderGate() {
   var busy = state.authBusy ? " disabled" : "";
-  var body = state.authChecking ? '<div class="gate-sub">Loading…</div>' :
+  var body = state.authChecking ? '<div class="gate-sub">Loading…</div>' : onTwoStepScreen() ? renderTwoStepGate() :
     '<div class="gate-sub">Log in with your DK Timesheet account</div>' +
     '<form id="authForm" novalidate>' +
       '<label class="auth-label" for="authEmail">Email</label>' +

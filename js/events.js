@@ -16,6 +16,7 @@ function attachGateEvents() {
       else signIn(val("authEmail"), val("authPassword"));
     });
   }
+  focusLoginCode();
   bindIf("authForgot", "click", function () {
     state.authMode = "forgot"; state.authError = ""; state.authInfo = ""; render();
   });

@@ -154,6 +154,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .link-btn:hover { color: var(--ink); }
 
+/* Two-step login */
+#twoStepLogin, .two-step-gate { text-align: left; }
+.code-input { font-family: var(--font-mono); font-size: 18px; letter-spacing: 0.12em; }
+.two-step-form { max-width: 380px; margin-top: 10px; }
+.two-step-line { display: flex; gap: 8px; align-items: stretch; }
+.two-step-line .field-input { flex: 1; min-width: 0; width: auto; }
+.two-step-line .btn { flex: none; }
+.two-step-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); max-width: 380px; overflow-wrap: anywhere; }
+.two-step-row small { display: block; font-size: 12px; color: var(--ink-dim); }
+.two-step-row .link-btn { margin-top: 0; }
+.two-step-qr { display: block; background: #fff; padding: 8px; border-radius: 8px; margin: 0 0 12px; }
+.two-step-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 14px; }
+.two-step-key code { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.two-step-key .link-btn { margin-top: 0; }
+
 .doc-upload { padding: 16px 18px; margin-bottom: 16px; }
 .doc-upload .form-grid { grid-template-columns: 1fr 1fr; }
 .doc-list-wrap { overflow-x: auto; }

@@ -60,8 +60,9 @@ if (section === "netlify") {
   // Jobs shares the base stylesheets with the timesheet; on its own site they live next to jobs.css.
   copy("css/styles.css", "css/styles.css");
   copy("css/theme.css", "css/theme.css");
-  // So do the syncing code and the login library.
+  // So do the syncing code, two-step login and the login library.
   copy("js/sync-merge.js", "js/sync-merge.js");
+  copy("js/two-step.js", "js/two-step.js");
   mkdirSync(join(dist, "js", "vendor"), { recursive: true });
   for (const f of readdirSync(join(root, "js", "vendor"))) if (f.startsWith("supabase-")) copy("js/vendor/" + f, "js/vendor/" + f);
   const html = join(dist, "index.html");

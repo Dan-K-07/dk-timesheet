@@ -918,6 +918,7 @@ async function saveAll() {
 
 /* ---------- Wiring ---------- */
 function attachGateEvents() {
+  focusLoginCode();
   var form = document.getElementById("authForm");
   if (!form) return;
   var first = form.querySelector("input"); if (first) first.focus();
