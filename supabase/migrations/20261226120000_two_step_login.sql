@@ -12,10 +12,12 @@
 -- BEFORE RUNNING (full steps: docs/two-step-login.md)
 --   1. Have a checked backup.
 --   2. Timesheet v2.21.0 and Jobs v2.12.0 (or later) must be live.
---   3. Two authenticators are set up, and you've logged in once with each.
+--   3. An authenticator is set up, and you've logged in with its code.
+--      Your Supabase dashboard login must not depend on it: that's the
+--      way back in if it's lost.
 --   4. Every device you use has been logged in again with a code.
--- It stops by itself, changing nothing, if any login has fewer than two
--- authenticators.
+-- It stops by itself, changing nothing, if any login has no
+-- authenticator.
 --
 -- HOW TO RUN
 --   Supabase dashboard -> SQL Editor -> New query -> paste this whole
@@ -39,9 +41,9 @@ begin
   select count(*) into v_short
   from auth.users u
   where (select count(*) from auth.mfa_factors f
-         where f.user_id = u.id and f.factor_type = 'totp' and f.status = 'verified') < 2;
+         where f.user_id = u.id and f.factor_type = 'totp' and f.status = 'verified') < 1;
   if v_short > 0 then
-    raise exception 'Nothing was changed: % login(s) have fewer than two authenticators. Add them in Settings -> Two-step login first.', v_short;
+    raise exception 'Nothing was changed: % login(s) have no authenticator. Add one in Settings -> Two-step login first.', v_short;
   end if;
 end $$;
 
