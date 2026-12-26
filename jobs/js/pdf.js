@@ -3,14 +3,16 @@
 /* =====================================================================
    DK Jobs - quote, invoice and statement PDFs.
    Draws a proper A4 page (text, lines and boxes) with jsPDF, which is
-   kept in jobs/vendor/ so it works offline too. The PDF downloads
-   straight away - no print dialog.
+   kept in jobs/vendor/ and loaded the first time it's needed (it works
+   offline too). The PDF downloads straight away - no print dialog.
    ===================================================================== */
 
 var PDF_INK = [29, 32, 51], PDF_DIM = [108, 114, 144], PDF_LINE = [226, 229, 238],
     PDF_SOFT = [247, 248, 251], PDF_ACCENT = [76, 61, 214];
 
 function pdfReady() { return !!(window.jspdf && window.jspdf.jsPDF); }
+function loadPdfMaker() { return loadTool("vendor/jspdf.umd.min.js", pdfReady); }
+function loadZipMaker() { return loadTool("vendor/jszip.min.js", function () { return !!window.JSZip; }); }
 
 // The built-in PDF fonts only cover Western European characters, so swap
 // the few others the app uses (arrows, minus sign) for plain ones.
@@ -384,13 +386,13 @@ function savePdfFile(pdf, name) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
 }
 // Saves the PDF straight into your Downloads folder.
-function downloadDocPdf(d) {
-  if (!pdfReady()) { toast("Couldn't load the PDF maker - opening the print window instead."); printDoc(d); return false; }
+async function downloadDocPdf(d) {
+  if (!(await loadPdfMaker())) { toast("Couldn't load the PDF maker - opening the print window instead."); printDoc(d); return false; }
   savePdfFile(buildDocPdf(d), docFileName(d));
   return true;
 }
-function downloadStatementPdf(c, range) {
-  if (!pdfReady()) { toast("Couldn't load the PDF maker - check your connection and try again."); return; }
+async function downloadStatementPdf(c, range) {
+  if (!(await loadPdfMaker())) { toast("Couldn't load the PDF maker - check your connection and try again."); return; }
   var st = clientStatement(c.id, range.from, range.to);
   savePdfFile(buildStatementPdf(c, st), statementFileName(c, st));
   toast("Statement saved to your Downloads.");
@@ -404,9 +406,9 @@ function unpaidInvoices(clientId) {
 async function downloadUnpaidInvoices(c) {
   var list = unpaidInvoices(c.id);
   if (!list.length) { toast("No unpaid invoices for this client."); return; }
-  if (!pdfReady()) { toast("Couldn't load the PDF maker - check your connection and try again."); return; }
+  if (!(await loadPdfMaker())) { toast("Couldn't load the PDF maker - check your connection and try again."); return; }
   if (list.length === 1) { savePdfFile(buildDocPdf(list[0]), docFileName(list[0])); toast("Invoice saved to your Downloads."); return; }
-  if (!window.JSZip) { toast("Couldn't load the zip maker."); return; }
+  if (!(await loadZipMaker())) { toast("Couldn't load the zip maker."); return; }
   var zip = new window.JSZip(), used = {};
   list.forEach(function (d) {
     var name = docFileName(d), n = 2;
@@ -422,9 +424,10 @@ async function downloadUnpaidInvoices(c) {
   toast(list.length + " unpaid invoices saved to " + zipName + ".");
 }
 // Opens the PDF in a new tab so you can print it from there.
-function printDocPdf(d) {
-  if (!pdfReady()) { printDoc(d); return; }
-  var url = buildDocPdf(d).output("bloburl");
-  var win = window.open(url, "_blank");
-  if (!win) { toast("Pop-up blocked - downloading the PDF instead."); downloadDocPdf(d); }
+async function printDocPdf(d) {
+  // The tab has to open on the tap itself, or it's blocked as a pop-up.
+  var win = window.open("", "_blank");
+  if (!(await loadPdfMaker())) { if (win) win.close(); printDoc(d); return; }
+  if (win) win.location = buildDocPdf(d).output("bloburl");
+  else { toast("Pop-up blocked - downloading the PDF instead."); downloadDocPdf(d); }
 }

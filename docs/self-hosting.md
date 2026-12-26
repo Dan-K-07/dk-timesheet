@@ -71,7 +71,8 @@ TIMESHEETS_URL=https://timesheets.dkevent.co.uk JOBS_URL=https://jobs.dkevent.co
 ## Docker build, caching and health check (from Timesheet v2.13 / Jobs v2.6)
 Both Coolify resources build with the repo's `Dockerfile` (like Sky Spark): Node builds one section with `scripts/build.mjs`, nginx serves it (`nginx/default.conf`).
 - Coolify → each resource → General → **Build Pack: Dockerfile**. Env vars (all "Available at Buildtime"): `SITE_SECTION` (`timesheets` or `jobs`), `TIMESHEETS_URL`, `JOBS_URL`, and on jobs `GOOGLE_CLIENT_ID`. Port 80.
-- Cache-busting: the build adds `?v=<build>` to every local `.js`/`.css` link in `index.html`, so each deploy has new file addresses (covers devices holding copies from before the no-cache headers).
+- Cache-busting: the build adds `?v=<fingerprint of the file>` to every local `.js`/`.css` link in `index.html`, so a changed file gets a new address and an unchanged one isn't downloaded again.
+- Opening with no signal (from Timesheet v2.26 / Jobs v2.15): the build writes a `sw.js` listing the app's files, made from `scripts/offline-worker.js`. The browser keeps a full copy of those files after the first visit and uses it only when the site can't be reached within 3 seconds, or answers with an error. It holds the app itself, never your data. A new deploy is still picked up on the next opening. To drop the kept copy on a device, clear the site's data in the browser (send any unsynced changes first).
 - Caching: `/fonts/*` is cached for a year (file names carry a version, e.g. `.v1`); everything else is `Cache-Control: no-cache`, so Cloudflare and browsers always check for a new deploy.
 - Health check: HTTP GET `http://localhost:80/healthz`, expect 200 and `ok`.
 

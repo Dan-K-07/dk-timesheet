@@ -232,7 +232,7 @@ async function loadExpenses() {
     if (res.error) throw res.error;
     state.expenses = (res.data || []).map(normalizeExpense);
     saveExpensesCache();
-    render();
+    renderUnlessTyping();
   } catch (e) {
     toast("Couldn't load expenses: " + errMessage(e));
   }
@@ -260,7 +260,7 @@ function handleExpenseChange(payload) {
   }
   var mine = recentExpenseWrites[row.id] && Date.now() - recentExpenseWrites[row.id] < 10000;
   if (!mine) toast("Expenses updated from another device.");
-  render();
+  renderUnlessTyping();
 }
 function subscribeExpensesRealtime() {
   if (expenseChannel) { try { sbClient.removeChannel(expenseChannel); } catch (e) {} expenseChannel = null; }
@@ -390,19 +390,20 @@ function renderExpenseForm(existing) {
   var noDay = e.frequency === "weekly" || e.frequency === "one-off";
   return '<div class="card entry-form" id="expenseForm">' +
     '<div class="form-grid">' +
-      '<div class="field"><label>Name</label><input class="field-input" type="text" id="x_name" value="' + escapeHtml(e.name) + '" placeholder="e.g. Car insurance…"></div>' +
-      '<div class="field"><label>Category</label><select id="x_category">' + catOpts + '</select></div>' +
-      '<div class="field"><label>Amount (£)</label><input class="field-input" type="number" step="0.01" min="0" id="x_amount" value="' + escapeHtml(e.amount) + '"></div>' +
-      '<div class="field"><label>How often</label><select id="x_frequency">' + freqOpts + '</select></div>' +
-      '<div class="field"><label id="x_start_label">' + (e.frequency === "one-off" ? "Date paid" : "First payment") + '</label><input class="field-input" type="date" id="x_start" value="' + escapeHtml(e.start_date) + '"></div>' +
-      '<div class="field"><label>Ends (optional)</label><input class="field-input" type="date" id="x_end" value="' + escapeHtml(e.end_date || "") + '"' + (e.frequency === "one-off" ? " disabled" : "") + '></div>' +
-      '<div class="field"><label>Payment day (optional)</label><input class="field-input" type="number" min="1" max="31" step="1" id="x_day" value="' + escapeHtml(e.payment_day || "") + '" placeholder="1–31"' + (noDay ? " disabled" : "") + '></div>' +
-      '<div class="field full"><label>Notes</label><input class="field-input" type="text" id="x_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
+      '<div class="field"><label for="x_name">Name</label><input class="field-input" type="text" id="x_name" value="' + escapeHtml(e.name) + '" placeholder="e.g. Car insurance…"></div>' +
+      '<div class="field"><label for="x_category">Category</label><select id="x_category">' + catOpts + '</select></div>' +
+      '<div class="field"><label for="x_amount">Amount (£)</label><input class="field-input" type="number" step="0.01" min="0" id="x_amount" value="' + escapeHtml(e.amount) + '"></div>' +
+      '<div class="field"><label for="x_frequency">How often</label><select id="x_frequency">' + freqOpts + '</select></div>' +
+      '<div class="field"><label for="x_start" id="x_start_label">' + (e.frequency === "one-off" ? "Date paid" : "First payment") + '</label><input class="field-input" type="date" id="x_start" value="' + escapeHtml(e.start_date) + '"></div>' +
+      '<div class="field"><label for="x_end">Ends (optional)</label><input class="field-input" type="date" id="x_end" value="' + escapeHtml(e.end_date || "") + '"' + (e.frequency === "one-off" ? " disabled" : "") + '></div>' +
+      '<div class="field"><label for="x_day">Payment day (optional)</label><input class="field-input" type="number" min="1" max="31" step="1" id="x_day" value="' + escapeHtml(e.payment_day || "") + '" placeholder="1–31"' + (noDay ? " disabled" : "") + '></div>' +
+      '<div class="field full"><label for="x_notes">Notes</label><input class="field-input" type="text" id="x_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
     '</div>' +
     '<div class="form-preview" id="expensePreview">' + expensePreviewText(e) + '</div>' +
     '<div class="btn-row">' +
       '<button class="btn btn-primary" id="saveExpense" data-existing-id="' + (existing ? existing.id : "") + '">' + (existing ? "Save changes" : "Add expense") + '</button>' +
       '<button class="btn btn-ghost" id="cancelExpense">Cancel</button>' +
+      (existing ? '<button class="btn btn-ghost btn-danger form-delete" data-exp-delete="' + existing.id + '">Delete expense</button>' : "") +
     '</div>' +
   '</div>';
 }
@@ -506,7 +507,6 @@ function renderExpenses() {
       '<td class="actions-cell"><div class="row-actions">' +
         '<button class="icon-btn" data-exp-edit="' + e.id + '" aria-label="Edit ' + escapeHtml(e.name) + '">Edit</button>' +
         '<button class="icon-btn" data-exp-toggle="' + e.id + '" aria-label="' + (e.active ? "Pause " : "Resume ") + escapeHtml(e.name) + '">' + (e.active ? "Pause" : "Resume") + '</button>' +
-        '<button class="icon-btn danger" data-exp-delete="' + e.id + '" aria-label="Delete ' + escapeHtml(e.name) + '">Delete</button>' +
       '</div></td>' +
     '</tr>';
   }).join("");
@@ -557,7 +557,7 @@ function renderExpenseYearView() {
         '<button class="btn btn-sm' + (mode === "calendar" ? " btn-primary" : "") + '" data-exp-mode="calendar">Calendar year</button>' +
         '<button class="btn btn-sm' + (mode === "tax" ? " btn-primary" : "") + '" data-exp-mode="tax">Tax year (Apr–Mar)</button>' +
       '</div>' +
-      '<select id="expYearSelect" class="field-input exp-year-select">' + yearOpts + '</select>' +
+      '<select id="expYearSelect" class="field-input exp-year-select" aria-label="Year">' + yearOpts + '</select>' +
     '</div>' +
     '<div class="stat-grid">' +
       '<div class="card stat-card"><div class="stat-label">Earnings (' + (earningsAfterTax() ? "after" : "before") + ' tax)</div><div class="stat-value">' + fmtPay(t.earnings) + '</div><div class="stat-sub">' + earningsSourceNote() + '</div></div>' +

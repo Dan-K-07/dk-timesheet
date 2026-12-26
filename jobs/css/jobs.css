@@ -131,7 +131,7 @@ tr.link-row:focus-visible td, tr.fy-row:focus-visible td { background: var(--pan
 .items-actions { padding: 8px 12px 0; }
 .items-actions select { max-width: 280px; }
 .todo-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.todo-row .field-input { flex: 1; }
+.todo-row .field-input { flex: 1; min-width: 0; }
 .todo-row.done .field-input { text-decoration: line-through; color: var(--ink-dim); }
 .side-card { padding: 14px 16px; margin-bottom: 12px; }
 .side-title { font-family: var(--font-sans); font-weight: 600; font-size: 14px; display: block; margin-bottom: 6px; }
@@ -636,4 +636,34 @@ tr.link-row:focus-visible td, tr.fy-row:focus-visible td { background: var(--pan
   /* Two figures side by side: keep big amounts inside their boxes */
   .stat-grid-4 .stat-card, .fin-stats .stat-card { padding: 16px 14px; min-width: 0; }
   .stat-grid-4 .stat-value, .fin-stats .stat-value { font-size: 20px; overflow-wrap: anywhere; }
+}
+
+/* ---------- Home: search ---------- */
+.home-search { margin-bottom: 18px; }
+.home-search .search-input { width: 100%; max-width: 480px; }
+.home-search .card { margin-top: 10px; }
+.home-search .tag { white-space: nowrap; }
+.home-search .lr-title { white-space: normal; overflow-wrap: anywhere; }
+.dk-theme .home-more { display: block; width: 100%; padding: 12px 16px; text-align: center; }
+
+/* ---------- Jobs list: coming up first, then the rest ---------- */
+.group-row th { padding: 14px 12px 8px; background: var(--panel-2); }
+.group-row th span { font-family: var(--font-mono); margin-left: 4px; }
+/* Long names wrap inside their column, so Value stays on the screen */
+.jobs-table td { overflow-wrap: anywhere; }
+.jobs-table td:nth-child(2) { min-width: 200px; }
+.jobs-table td:nth-child(3) { min-width: 130px; max-width: 220px; }
+.jobs-table td.num, .jobs-table .tag { white-space: nowrap; }
+
+/* ---------- Delete at the bottom of a popup ---------- */
+.modal-delete { background: none; color: var(--danger); }
+.modal-card:has(.exp-form) .modal-btn.modal-delete { flex-basis: 100%; }
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  /* Fewer boxes per row, so dates show in full */
+  .dates-card .form-grid, .doc-edit .form-grid, .cal-grid, .j-grid3, .j-grid2 { grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); }
+  .doc-edit .form-grid > .field { min-width: 0; }
+  .todo-row .btn { width: 44px; min-height: 44px; flex-shrink: 0; padding: 0; }
+  .cards .group-row { display: block; padding: 0; border-bottom: 1px solid var(--line); }
+  .cards .group-row th { display: block; position: static; padding: 12px 14px 8px; }
 }

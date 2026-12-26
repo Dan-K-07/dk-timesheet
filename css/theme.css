@@ -15,10 +15,10 @@
 }
 
 body.dk-theme {
-  --bg: #F3F5FA; --panel: #FFFFFF; --panel-2: #F6F7FC; --ink: #1D2033; --ink-dim: #6C7290; --line: #E5E8F1;
+  --bg: #F3F5FA; --panel: #FFFFFF; --panel-2: #F6F7FC; --ink: #1D2033; --ink-dim: #595F7B; --line: #E5E8F1;
   --accent: #4C5FD5; --accent-ink: #FFFFFF; --accent-soft: #ECEFFD;
   --warehouse: #3A6FD8; --warehouse-bg: #E7EEFC; --onsite: #D7860B; --onsite-bg: #FDF1DE;
-  --holiday: #14936B; --holiday-bg: #DFF5EC; --sick: #D2475B; --sick-bg: #FCE6E9; --off: #6C7290; --off-bg: #EEF0F6; --toil: #7A4FC9; --toil-bg: #EFE8FB;
+  --holiday: #14936B; --holiday-bg: #DFF5EC; --sick: #D2475B; --sick-bg: #FCE6E9; --off: #595F7B; --off-bg: #EEF0F6; --toil: #7A4FC9; --toil-bg: #EFE8FB;
   --danger: #D2475B;
   --shadow: 0 1px 2px rgba(25,30,60,0.05), 0 6px 18px rgba(25,30,60,0.05);
   --radius-card: 14px; --radius-tag: 8px;
@@ -437,4 +437,30 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .cards .ref-link { white-space: normal; }
   .log-table.leave-bank-table { min-width: 0; }
   .log-table.leave-bank-table td, .log-table.leave-bank-table td.date-cell { white-space: normal; padding: 10px 8px; }
+}
+
+/* ---- Buttons on each row, and Delete inside the edit form ----
+   Delete sits apart from Save and Cancel so it's hard to hit by mistake. */
+.dk-theme .icon-btn { min-height: 34px; padding: 6px 10px; border-radius: 8px; font-weight: 500; }
+.row-actions { gap: 8px; }
+.form-delete { margin-left: auto; }
+.form-note { font-family: var(--font-sans); font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+
+/* Headings over money and hours line up with the figures */
+.dk-theme .log-table th.num { text-align: right; }
+/* Smaller laptops: closer columns, so the whole row and its edit form fit */
+@media (min-width: 768px) and (max-width: 1400px) {
+  .dk-theme .day-table th, .dk-theme .day-table td:not([colspan]) { padding-left: 7px; padding-right: 7px; }
+}
+
+/* ---- Very long names and very big totals stay inside their boxes ---- */
+.stat-card { min-width: 0; }
+.stat-value, .mile-big { overflow-wrap: anywhere; }
+.page-title, .page-h1, .notes-cell { overflow-wrap: anywhere; }
+
+/* ---- Phones: fewer boxes per row, so dates show in full ---- */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .dk-theme .entry-form .form-grid, .dk-theme .doc-upload .form-grid, .dk-theme .calc-card .form-grid { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+  .dk-theme .icon-btn { min-height: 44px; }
+  .add-shift { flex: 1 0 100%; }
 }

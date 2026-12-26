@@ -237,9 +237,18 @@ function openJourney(m, jobId) {
     buttons: [
       { label: icon("save") + (editing ? " Update Journey" : " Save Journey"), cls: "modal-primary", run: function () { return saveJourney(editing ? m : null); } },
       { label: "Cancel", cls: "modal-neutral" }
-    ]
+    ].concat(editing ? [{ label: icon("bin") + " Delete journey", cls: "modal-delete", run: function () { return deleteJourney(m.id); } }] : [])
   });
   wireJourneyForm(!editing && !m.miles);
+}
+// Returns true if it was deleted.
+function deleteJourney(id) {
+  var m = byId(state.data.mileage, id);
+  if (m.invoiceId) { alert("This journey is on an invoice. Remove it from the invoice first."); return false; }
+  if (!confirm("Delete this journey?")) return false;
+  state.data.mileage = state.data.mileage.filter(function (x) { return x.id !== id; });
+  save(); render(); toast("Journey deleted.");
+  return true;
 }
 function wireJourneyForm(autoCalc) {
   var $ = function (id) { return document.getElementById(id); };

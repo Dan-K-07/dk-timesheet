@@ -11,8 +11,8 @@ process.env.TZ = "Europe/London";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = {
   timesheets: ["js/config.js", "js/storage.js", "js/utils.js", "js/settings.js", "js/data.js", "js/pay.js",
-    "js/import.js", "js/export.js", "js/sync-merge.js", "js/sync.js", "js/expenses.js", "js/leave.js"],
-  jobs: ["js/sync-merge.js", "jobs/js/core.js", "jobs/js/model.js", "jobs/js/expenses.js", "jobs/js/mileage.js", "jobs/js/actions.js"]
+    "js/import.js", "js/export.js", "js/sync-merge.js", "js/sync.js", "js/expenses.js", "js/leave.js", "js/render.js"],
+  jobs: ["js/sync-merge.js", "jobs/js/core.js", "jobs/js/model.js", "jobs/js/expenses.js", "jobs/js/mileage.js", "jobs/js/views.js", "jobs/js/actions.js"]
 };
 
 export function loadApp(app, today = "2026-12-26") {

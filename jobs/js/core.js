@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.14.1"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.15.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -92,8 +92,9 @@ var state = {
   route: { tab: "home", id: null },
   authed: false, user: null, authChecking: true, authBusy: false, authError: "", authInfo: "", authMode: "login", authNext: "",
   startingSession: false, syncStatus: "off",
+  connected: false, // this visit has synced with the account and is listening for changes
   // UI
-  jobFilter: "active", jobSearch: "",
+  jobFilter: "active", jobSearch: "", homeSearch: "",
   invFilter: "active",
   expYear: null, mileYear: null, reportYear: null, reportQuarter: "all",
   expEditingId: null, expAdding: false, expFromJob: null,
@@ -459,6 +460,28 @@ function scheduleSyncPush() {
   clearTimeout(syncPushTimer);
   syncPushTimer = setTimeout(doSyncPush, 800);
 }
+/* Opened without a connection, or it dropped before the first sync finished:
+   pick up where that left off once there's a signal. Tried when the browser
+   says it's back, when the app comes to the front, and every 30 seconds. */
+var reconnectTimer = null;
+function reconnectSoon() {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(reconnect, 30000);
+}
+async function reconnect() {
+  clearTimeout(reconnectTimer);
+  if (!state.authed || state.connected || state.startingSession) return;
+  var session = null;
+  try { var res = await getSupabase().auth.getSession(); session = res.data && res.data.session; } catch (e) {}
+  if (!state.authed || state.connected || state.startingSession) return;
+  if (session) enterSession(session); else reconnectSoon();
+}
+// Redraw, unless you're part way through typing something.
+function renderUnlessTyping() {
+  var el = document.activeElement;
+  if (state.authed && (hasChanges() || state.newRecord || (el && el.matches && el.matches("input, textarea, select")))) updateSyncStatusUI(); else render();
+}
+
 async function doSyncPush() {
   syncPushTimer = null;
   clearTimeout(syncRetryTimer); syncRetryTimer = null;
@@ -470,6 +493,7 @@ async function doSyncPush() {
     if (pending) clearUnsynced(pending.at);
     state.syncStatus = "synced";
     showSyncMessage();
+    if (!state.connected) reconnect();
   } catch (e) {
     if (await handleRefused(e)) return;
     state.syncStatus = "error";
@@ -477,7 +501,10 @@ async function doSyncPush() {
   }
   updateSyncStatusUI();
 }
-function retryUnsyncedNow() { if (state.user && unsyncedFor(state.user.id) && !syncPushTimer) doSyncPush(); }
+function retryUnsyncedNow() {
+  if (!state.connected) { reconnect(); return; }
+  if (state.user && unsyncedFor(state.user.id) && !syncPushTimer) doSyncPush();
+}
 
 async function handleRemoteChange(payload) {
   var row = payload && payload.new;
@@ -512,17 +539,12 @@ function initAuth() {
   client.auth.onAuthStateChange(function (event, session) {
     setTimeout(function () { handleAuthEvent(event, session); }, 0);
   });
-  setTimeout(function () { if (state.authChecking && hasStoredSession()) enterOfflineMode(); }, 4000);
+  setTimeout(function () { if (state.authChecking && hasStoredSession()) enterOfflineMode(); }, window.navigator && navigator.onLine === false ? 300 : 4000);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden" && syncPushTimer) { clearTimeout(syncPushTimer); doSyncPush(); }
     else if (document.visibilityState === "visible") retryUnsyncedNow();
   });
-  window.addEventListener("online", function () {
-    retryUnsyncedNow();
-    if (state.authed && !state.user) {
-      client.auth.getSession().then(function (r) { if (r.data && r.data.session) enterSession(r.data.session); });
-    }
-  });
+  window.addEventListener("online", retryUnsyncedNow);
 }
 function handleAuthEvent(event, session) {
   if (event === "SIGNED_OUT") { if (state.authed || onTwoStepScreen()) endSession(); return; }
@@ -535,7 +557,7 @@ function handleAuthEvent(event, session) {
     return;
   }
   if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && session) {
-    if (!state.user || state.user.id !== session.user.id) startSession(session.user);
+    if (!state.user || state.user.id !== session.user.id || !state.connected) startSession(session.user);
   }
 }
 function enterOfflineMode() {
@@ -543,14 +565,18 @@ function enterOfflineMode() {
   if (storedLoginNeedsCode()) { showTwoStepScreen("code"); return; }
   state.authChecking = false; state.authed = true; state.syncStatus = "error";
   render(); runSubscriptions();
-  toast("Couldn't reach sync — showing your last saved data.");
+  toast(OFFLINE_NOTE, 5000);
+  reconnectSoon();
 }
+var OFFLINE_NOTE = "No connection. Carry on as normal — changes are saved here and sync when it’s back.";
 async function startSession(user) {
   if (state.startingSession) return;
   state.startingSession = true;
+  state.connected = false;
+  var opened = state.authed; // already showing the saved copy: this is a reconnection
   state.user = { id: user.id, email: user.email };
   state.authed = true; state.authError = ""; state.syncStatus = "connecting";
-  render();
+  if (opened) updateSyncStatusUI(); else render();
   try {
     var pending = unsyncedFor(user.id);
     if (pending) {
@@ -560,21 +586,24 @@ async function startSession(user) {
       if (!state.data.settings.email && !hasChanges()) { state.data.settings.email = user.email || ""; save(true); }
       await rowSync.push();
     }
+    state.connected = true;
     subscribeRealtime();
     state.syncStatus = "synced";
   } catch (e) {
     if (await handleRefused(e)) { state.startingSession = false; return; }
     state.syncStatus = "error";
-    toast("Couldn't reach sync (" + errMessage(e) + ") — showing your last saved data.");
+    if (!opened) toast(OFFLINE_NOTE, 5000);
+    reconnectSoon();
   }
   state.startingSession = false;
-  render(); runSubscriptions();
+  if (opened) renderUnlessTyping(); else render();
+  runSubscriptions();
   if (state.syncStatus === "synced") catchUpJobCharges();
 }
 function endSession() {
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} realtimeChannel = null; }
-  clearTimeout(syncPushTimer); clearTimeout(syncRetryTimer); syncPushTimer = syncRetryTimer = null;
-  state.authed = false; state.user = null; state.syncStatus = "off"; state.authMode = "login";
+  clearTimeout(syncPushTimer); clearTimeout(syncRetryTimer); clearTimeout(reconnectTimer); syncPushTimer = syncRetryTimer = null;
+  state.authed = state.connected = false; state.user = null; state.syncStatus = "off"; state.authMode = "login";
   forgetTwoStep();
   // Logged out here or in another tab: the saved copy has gone, so drop the
   // one in memory (unless that tab has unsaved edits on screen).

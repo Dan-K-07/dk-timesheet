@@ -5,6 +5,7 @@
 // is the combined standby site (timesheet at /, jobs at /jobs/), app files only.
 // No packages needed: it only copies files and writes js/site-config.js.
 import { cpSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -60,9 +61,10 @@ if (section === "netlify") {
   // Jobs shares the base stylesheets with the timesheet; on its own site they live next to jobs.css.
   copy("css/styles.css", "css/styles.css");
   copy("css/theme.css", "css/theme.css");
-  // So do the syncing code, two-step login and the login library.
+  // So do the syncing code, two-step login, opening offline and the login library.
   copy("js/sync-merge.js", "js/sync-merge.js");
   copy("js/two-step.js", "js/two-step.js");
+  copy("js/offline.js", "js/offline.js");
   mkdirSync(join(dist, "js", "vendor"), { recursive: true });
   for (const f of readdirSync(join(root, "js", "vendor"))) if (f.startsWith("supabase-")) copy("js/vendor/" + f, "js/vendor/" + f);
   const html = join(dist, "index.html");
@@ -73,13 +75,26 @@ if (section === "netlify") {
 }
 if (section !== "netlify") writeFileSync(join(dist, "js", "site-config.js"), siteConfig);
 
-// Cache-busting: every local .js/.css link in the page gets ?v=<this build>,
-// so each deploy has new file addresses and no browser can keep using old
-// copies (even one that saved them before the no-cache headers existed).
-const build = Date.now().toString(36);
-for (const page of section === "netlify" ? ["index.html", "jobs/index.html"] : ["index.html"]) {
-  const file = join(dist, page);
-  const html = readFileSync(file, "utf8").replace(/(src|href)="(?!https?:|\/\/|#|data:)([^"?]+\.(?:js|css))"/g, `$1="$2?v=${build}"`);
-  writeFileSync(file, html);
+// Cache-busting: every local .js/.css link in the page gets ?v=<fingerprint of
+// the file>, so a changed file has a new address and no browser can keep using
+// an old copy (even one saved before the no-cache headers existed).
+// Each page also gets a sw.js, which keeps the app on the device so it opens
+// with no signal (see scripts/offline-worker.js).
+const print = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+const TOOLS = { timesheets: [], jobs: ["vendor/jspdf.umd.min.js", "vendor/jszip.min.js"] };   // loaded when needed
+const LATER = { timesheets: readdirSync(join(root, "js", "vendor")).filter((f) => f.endsWith(".min.js")).map((f) => "js/vendor/" + f), jobs: [] }; // too big to fetch until it's used
+for (const [app, dir] of section === "netlify" ? [["timesheets", ""], ["jobs", "jobs"]] : [[section, ""]]) {
+  const folder = join(dist, dir), page = join(folder, "index.html"), files = [];
+  const keep = (address, file, extra) => files.push([address, print(file), extra ? 1 : 0]);
+  const html = readFileSync(page, "utf8").replace(/(src|href)="(?!https?:|\/\/|#|data:)([^"?]+\.(?:js|css))"/g, (_, kind, address) => {
+    const versioned = address + "?v=" + print(join(folder, address)).slice(0, 12);
+    keep(versioned, join(folder, address));
+    return `${kind}="${versioned}"`;
+  });
+  writeFileSync(page, html);
+  for (const f of readdirSync(join(root, "fonts"))) if (f.endsWith(".woff2")) keep((dir ? "../" : "") + "fonts/" + f, join(dist, "fonts", f), true);
+  for (const f of TOOLS[app]) keep(f + "?v=" + print(join(folder, f)).slice(0, 12), join(folder, f), true);
+  const offline = { app, build: createHash("sha256").update(html + JSON.stringify(files)).digest("hex").slice(0, 12), files, later: LATER[app] };
+  writeFileSync(join(folder, "sw.js"), "/* Made by scripts/build.mjs - do not edit in dist/. */\nvar OFFLINE = " + JSON.stringify(offline) + ";\n" + readFileSync(join(root, "scripts", "offline-worker.js"), "utf8"));
 }
 console.log("Built " + section + " into dist/" + (section === "netlify" ? "" : " (timesheets: " + timesheetsUrl + ", jobs: " + jobsUrl + ")"));

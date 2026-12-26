@@ -109,6 +109,7 @@ function openExpense(e, opts) {
       { label: icon("save") + (editing ? " Update Expense" : " Save Expense"), cls: "modal-primary", run: function () { return saveExpenseModal(e, editing, R, false); } },
     ].concat(editing ? [] : [{ label: "Save &amp; add another", cls: "modal-neutral", run: function () { return saveExpenseModal(e, editing, R, true); } }])
      .concat([{ label: "Cancel", cls: "modal-neutral", run: function () { dropUnsavedReceipt(R); } }])
+     .concat(editing ? [{ label: icon("bin") + " Delete expense", cls: "modal-delete", run: function () { if (!deleteExpense(e.id)) return false; dropUnsavedReceipt(R); } }] : [])
   });
   var $ = function (id) { return document.getElementById(id); };
   function billHint() { $("xBillHint").textContent = $("xBillable").checked ? "Added to the job's next invoice" : "Tracked for your records only — not put on an invoice"; }
@@ -149,6 +150,16 @@ function openExpense(e, opts) {
     if ($("rcptBox")) paintReceipt();
   });
   paintReceipt();
+}
+// Returns true if it was deleted.
+function deleteExpense(id) {
+  var e = byId(state.data.expenses, id);
+  if (e.invoiceId) { alert("This expense is on an invoice. Remove it from the invoice (or void the invoice) first."); return false; }
+  if (!confirm("Delete this expense" + (e.receiptPath ? " and its receipt" : "") + "?")) return false;
+  deleteReceipt(e.receiptPath);
+  state.data.expenses = state.data.expenses.filter(function (x) { return x.id !== id; });
+  save(); render(); toast("Expense deleted.");
+  return true;
 }
 function dropUnsavedReceipt(R) { if (R.newPath) { deleteReceipt(R.newPath); R.newPath = ""; } }
 async function saveExpenseModal(e, editing, R, another) {
@@ -253,7 +264,7 @@ function subActive(sub) { return !sub.end || sub.end >= todayIso(); }
 async function exportReceiptsZip(list, name) {
   var withReceipts = list.filter(function (e) { return e.receiptPath || e.receiptUrl; });
   if (!withReceipts.length) { toast("No receipts to download for these expenses."); return; }
-  if (!window.JSZip) { toast("Couldn't load the zip maker."); return; }
+  if (!(await loadZipMaker())) { toast("Couldn't load the zip maker."); return; }
   if (!state.user) { toast("You need a connection to download receipts."); return; }
   var zip = new window.JSZip(), used = {}, failed = 0;
   for (var i = 0; i < withReceipts.length; i++) {

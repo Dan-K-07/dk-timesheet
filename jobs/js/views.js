@@ -261,7 +261,7 @@ function jobOptions(blankLabel) {
   }));
 }
 function yearSelect(id, value) {
-  return '<select class="field-input year-select" id="' + id + '">' + yearsWithData().map(function (y) {
+  return '<select class="field-input year-select" aria-label="Tax year" id="' + id + '">' + yearsWithData().map(function (y) {
     return '<option value="' + y + '"' + (y === value ? " selected" : "") + '>Tax year ' + taxYearLabel(y) + '</option>';
   }).join("") + '</select>';
 }
@@ -301,6 +301,7 @@ function render() {
     '<main class="main">' + renderMobileBar() + '<div class="main-inner">' + body + '</div>' + renderSaveBar() + '</main>' + renderBottomNav() + '</div>';
   rememberForm();
   paintSaveBar();
+  if (r.tab === "doc" || r.sub === "statement") loadPdfMaker(); // ready for the Download button
 }
 
 function renderGate() {
@@ -338,7 +339,7 @@ function renderSidebar() {
         '<div class="foot-row">' +
           '<span class="sync-pill" id="syncStatusPill" title="' + attr(state.user ? "Signed in as " + state.user.email : "Not connected") + '"><span class="sync-dot ' + state.syncStatus + '"></span><span class="sync-label">' + syncStatusLabel() + '</span></span>' +
           '<button class="icon-only" data-action="theme" title="' + (isDarkMode() ? "Light mode" : "Dark mode") + '" aria-label="' + (isDarkMode() ? "Switch to light mode" : "Switch to dark mode") + '">' + icon(isDarkMode() ? "sun" : "moon") + '</button>' +
-          '<button class="icon-only" data-action="logout" title="Log out" aria-label="Log out" aria-label="Log out">' + icon("logout") + '</button>' +
+          '<button class="icon-only" data-action="logout" title="Log out" aria-label="Log out">' + icon("logout") + '</button>' +
         '</div>' +
       '</div>' +
     '</aside>';
@@ -364,6 +365,22 @@ function pageHeader(title, sub, actionsHtml) {
 }
 
 /* ---------- Home ---------- */
+// Jobs matching the search box on Home, drawn on their own as you type.
+function renderHomeResults() {
+  if (!state.homeSearch.trim()) return "";
+  var found = groupJobs(state.data.jobs.filter(function (j) { return jobMatches(j, state.homeSearch); })), shown = 0;
+  var rows = found.map(function (g) {
+    return g.jobs.slice(0, 8 - shown).map(function (j) {
+      shown++;
+      return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
+        '<div class="lr-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
+        '<div class="lr-end"><div>' + (jobStartDate(j) ? fmtDate(jobStartDate(j)) : "No date") + '</div>' + statusTag(j.status) + '</div></div>';
+    }).join("");
+  }).join("");
+  var total = found.reduce(function (n, g) { return n + g.jobs.length; }, 0);
+  return '<div class="card list-card">' + (rows || '<div class="list-empty">No jobs match.</div>') +
+    (total > shown ? '<button type="button" class="link-add home-more" data-action="home-search-all">Show all ' + total + ' in Jobs</button>' : "") + '</div>';
+}
 function renderHome() {
   var d = state.data, today = todayIso(), y = currentTaxYear();
   var firstRun = !d.jobs.length && !d.clients.length;
@@ -372,6 +389,7 @@ function renderHome() {
   var hello = (hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening") +
     (d.settings.yourName ? ", " + d.settings.yourName.split(" ")[0] : "");
   var quick = '<div class="greeting"><h1 class="page-h1">' + escapeHtml(hello) + '</h1><div class="page-sub">What are we doing today?</div></div>' +
+    (d.jobs.length ? '<div class="home-search"><input type="search" class="field-input search-input" id="homeSearch" aria-label="Search jobs" autocomplete="off" placeholder="Search jobs, venues, clients, PO…" value="' + attr(state.homeSearch) + '"><div id="homeResults">' + renderHomeResults() + '</div></div>' : "") +
     '<div class="quick-grid">' +
     '<button class="quick t-blue" data-action="new-job">' + icon("briefcase") + '<span>New job</span></button>' +
     '<button class="quick t-amber" data-action="new-expense">' + icon("receipt") + '<span>Add expense</span></button>' +
@@ -479,36 +497,47 @@ var JOB_FILTERS = [
   { key: "all", label: "All", test: function () { return true; } }
 ].concat(JOB_STATUSES.map(function (s) { return { key: s, label: s, test: function (j) { return j.status === s; } }; }));
 
+function jobMatches(j, text) {
+  return [j.title, j.venue, j.ref, j.po, clientName(j.clientId)].join(" ").toLowerCase().indexOf(text.trim().toLowerCase()) !== -1;
+}
+// The next job first, then ones with no date yet, then past ones (latest first).
+function groupJobs(list) {
+  var today = todayIso(), next = [], undated = [], past = [];
+  list.forEach(function (j) { (!jobStartDate(j) ? undated : jobEndDate(j) >= today ? next : past).push(j); });
+  next.sort(function (a, b) { return jobStartDate(a).localeCompare(jobStartDate(b)); });
+  past.sort(function (a, b) { return jobStartDate(b).localeCompare(jobStartDate(a)); });
+  return [{ label: "Coming up", jobs: next }, { label: "No date yet", jobs: undated }, { label: "Earlier", jobs: past }].filter(function (g) { return g.jobs.length; });
+}
 function jobsImportInput() { return '<input type="file" id="jobsImportFile" accept=".csv,text/csv" hidden>'; }
 function renderJobs() {
   var jobs = state.data.jobs;
   if (!jobs.length) return emptyBlock("No jobs yet", "Add a job, then add costs, mileage and invoice it from there. Moving from another system? Import its jobs CSV.", btn("New job", "new-job", { cls: "btn-primary" }) + btn("Import CSV", "import-jobs")) + jobsImportInput();
   var f = JOB_FILTERS.filter(function (x) { return x.key === state.jobFilter; })[0] || JOB_FILTERS[0];
-  var q = state.jobSearch.toLowerCase();
-  var list = jobs.filter(f.test).filter(function (j) {
-    if (!q) return true;
-    return [j.title, j.venue, j.ref, j.po, clientName(j.clientId)].join(" ").toLowerCase().indexOf(q) !== -1;
-  }).sort(function (a, b) {
-    var x = jobStartDate(a) || "9999", y = jobStartDate(b) || "9999";
-    return state.jobFilter === "active" ? (x < y ? -1 : x > y ? 1 : 0) : (x < y ? 1 : x > y ? -1 : 0);
-  });
+  var list = jobs.filter(f.test).filter(function (j) { return jobMatches(j, state.jobSearch); });
+  // Jobs still to do: the next one first. Finished and mixed lists: newest first.
+  var groups = ["active", "Potential", "Pencilled", "Confirmed"].indexOf(f.key) !== -1 ? groupJobs(list)
+    : [{ label: "", jobs: list.sort(function (a, b) { return (jobStartDate(b) || "9999").localeCompare(jobStartDate(a) || "9999"); }) }];
   var chips = '<div class="chips">' + JOB_FILTERS.map(function (x) {
     var n = jobs.filter(x.test).length;
     return '<button class="chip' + (x.key === f.key ? " active" : "") + '" data-action="job-filter" data-id="' + attr(x.key) + '">' + x.label + ' <span>' + n + '</span></button>';
   }).join("") + '</div>';
-  var rows = list.map(function (j) {
+  var row = function (j) {
     return '<tr class="link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
       '<td class="date-cell c-half">' + jobDateText(j) + '</td>' +
       '<td class="c-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
       '<td class="c-full c-last">' + escapeHtml(clientName(j.clientId)) + '</td>' +
       '<td class="c-half c-right">' + statusTag(j.status) + '</td>' +
       '<td class="num c-end">' + money(jobNet(j)) + '</td></tr>';
+  };
+  var rows = groups.map(function (g) {
+    var head = g.label && (groups.length > 1 || g.label !== "Coming up") ? '<tr class="group-row"><th colspan="5" scope="colgroup">' + g.label + ' <span>' + g.jobs.length + '</span></th></tr>' : "";
+    return head + g.jobs.map(row).join("");
   }).join("");
   return '<div class="log-toolbar">' +
-      '<input type="search" class="field-input search-input" id="jobSearch" placeholder="Search jobs, venues, clients, PO…" value="' + attr(state.jobSearch) + '">' +
+      '<input type="search" class="field-input search-input" id="jobSearch" aria-label="Search jobs" placeholder="Search jobs, venues, clients, PO…" value="' + attr(state.jobSearch) + '">' +
       '<div class="btn-row">' + btn("Import CSV", "import-jobs") + btn("Export CSV", "export-jobs") + btn("＋ New job", "new-job", { cls: "btn-primary" }) + '</div>' + jobsImportInput() +
     '</div>' + chips +
-    '<div class="card log-table-wrap"><table class="log-table cards"><thead><tr><th>Date</th><th>Job</th><th>Client</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>' +
+    '<div class="card log-table-wrap"><table class="log-table jobs-table cards"><thead><tr><th>Date</th><th>Job</th><th>Client</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="5" class="list-empty">No jobs match.</td></tr>') + '</tbody></table></div>';
 }
 
@@ -548,13 +577,13 @@ function renderJobPage(id) {
       '<td class="qty-cell" data-label="Qty">' + (locked ? it.qty : bound("job-items", j.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
       '<td class="price-cell" data-label="Unit price">' + (locked ? money(it.price) : bound("job-items", j.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input" })) + '</td>' +
       '<td class="num c-total" data-label="Total" data-line-total="' + attr(it.id) + '">' + money(lineNet(it)) + '</td>' +
-      '<td class="actions-cell c-x">' + (locked ? "" : '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-item-del" data-id="' + attr(j.id) + '" data-sub="' + attr(it.id) + '" title="Remove line">✕</button>') + '</td></tr>';
+      '<td class="actions-cell c-x">' + (locked ? "" : '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-item-del" data-id="' + attr(j.id) + '" data-sub="' + attr(it.id) + '" title="Remove line" aria-label="Remove line">✕</button>') + '</td></tr>';
   }).join("");
 
   var todos = (j.todos || []).map(function (t) {
-    return '<div class="todo-row' + (t.done ? " done" : "") + '">' + bound("job-todos", j.id, "done", t.done, { sub: t.id, type: "checkbox", rerender: true }) +
+    return '<div class="todo-row' + (t.done ? " done" : "") + '">' + bound("job-todos", j.id, "done", t.done, { label: "Done", sub: t.id, type: "checkbox", rerender: true }) +
       bound("job-todos", j.id, "text", t.text, { label: "To-do", sub: t.id, placeholder: "To-do…" }) +
-      '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-todo-del" data-id="' + attr(j.id) + '" data-sub="' + attr(t.id) + '">✕</button></div>';
+      '<button class="btn btn-ghost btn-sm btn-danger" data-action="job-todo-del" data-id="' + attr(j.id) + '" data-sub="' + attr(t.id) + '" title="Remove to-do" aria-label="Remove to-do">✕</button></div>';
   }).join("");
 
   var miles = state.data.mileage.filter(function (m) { return m.jobId === j.id; });
@@ -584,7 +613,7 @@ function renderJobPage(id) {
       '<tbody>' + (items || '<tr><td colspan="5" class="list-empty">No charges yet. Add a line or pick from your price list.</td></tr>') + '</tbody>' +
       '<tfoot><tr><td colspan="3" class="num c-main">Job total' + (vatOn() ? " (net)" : "") + '</td><td class="num c-end" id="jobTotal">' + money(jobNet(j)) + '</td><td></td></tr></tfoot></table></div>' +
       '<div class="btn-row items-actions">' + btn("＋ Add line", "job-item-add", { id: j.id, cls: "btn-sm" }) +
-        (products.length ? '<select class="field-input" data-action-change="job-item-product" data-id="' + attr(j.id) + '"><option value="">＋ Add from price list…</option>' +
+        (products.length ? '<select class="field-input" aria-label="Add from price list" data-action-change="job-item-product" data-id="' + attr(j.id) + '"><option value="">＋ Add from price list…</option>' +
           products.map(function (p) { return '<option value="' + attr(p.id) + '">' + escapeHtml(p.name) + ' · ' + money(p.price) + '</option>'; }).join("") + '</select>'
           : '<a class="btn btn-ghost btn-sm" href="#/prices">Set up a price list</a>') +
       '</div></div>' +
@@ -618,7 +647,7 @@ function renderJobPage(id) {
             '<div class="lr-sub">' + journeyDates(m) + ' · ' + tripMiles(m) + ' mi · ' + (m.trip === "return" ? "return" : "one way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</div></div>' +
             '<span class="mono">' + money(value ? value.value : 0) + '</span></div>' +
           '<div class="btn-row journey-btns">' + (added ? '<span class="tag ds-paid">' + (m.invoiceId ? "Invoiced" : "Added") + '</span>' : btn("＋ Add to Items", "mile-add-item", { id: m.id, cls: "btn-sm btn-primary" })) +
-            btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete journey" aria-label="Delete journey">' + icon("bin") + '</button></div></div>';
+            btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '</div></div>';
       }).join("") + '<div class="journey-total">Total: <b>' + round2(miles.reduce(function (s, m) { return s + tripMiles(m); }, 0)) + ' mi</b></div>'
         : '<div class="lr-sub">No journeys linked yet.</div>') + '</div>' +
     '<div class="card side-card"><div class="side-head"><span class="side-title">Expenses</span>' + btn("＋ Add", "new-expense", { id: j.id, cls: "btn-sm" }) + '</div>' +
