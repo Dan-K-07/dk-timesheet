@@ -216,12 +216,16 @@ test("the Summary buttons cover whole years, quarters and months", () => {
   assert.equal(on("2026-12-26", "month"), "2026-12-01 2026-12-31");
   assert.equal(on("2027-02-10", "month"), "2027-02-01 2027-02-28");
   assert.equal(on("2028-02-10", "month"), "2028-02-01 2028-02-29"); // leap year
-  assert.equal(on("2026-12-26", "quarter"), "2026-07-01 2026-09-30");
-  assert.equal(on("2027-01-01", "quarter"), "2026-10-01 2026-12-31"); // the year before
-  assert.equal(on("2027-03-31", "quarter"), "2026-10-01 2026-12-31");
-  assert.equal(on("2027-04-01", "quarter"), "2027-01-01 2027-03-31");
-  assert.equal(on("2027-07-01", "quarter"), "2027-04-01 2027-06-30");
-  assert.equal(on("2027-10-01", "quarter"), "2027-07-01 2027-09-30");
+  assert.equal(on("2026-12-26", "lastQuarter"), "2026-07-01 2026-09-30");
+  assert.equal(on("2027-01-01", "lastQuarter"), "2026-10-01 2026-12-31"); // the year before
+  assert.equal(on("2027-03-31", "lastQuarter"), "2026-10-01 2026-12-31");
+  assert.equal(on("2027-04-01", "lastQuarter"), "2027-01-01 2027-03-31");
+  assert.equal(on("2027-07-01", "lastQuarter"), "2027-04-01 2027-06-30");
+  assert.equal(on("2027-10-01", "lastQuarter"), "2027-07-01 2027-09-30");
+  assert.equal(on("2026-12-26", "quarter"), "2026-10-01 2026-12-31");
+  assert.equal(on("2027-01-01", "quarter"), "2027-01-01 2027-03-31");
+  assert.equal(on("2027-06-30", "quarter"), "2027-04-01 2027-06-30");
+  assert.equal(on("2027-08-15", "quarter"), "2027-07-01 2027-09-30");
   assert.equal(on("2028-02-29", "year"), "2028-01-01 2028-12-31");
   assert.equal(on("2028-02-29", "all"), " ");
 });

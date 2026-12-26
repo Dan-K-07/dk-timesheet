@@ -64,8 +64,10 @@ function summaryRange(name) {
   }
   if (name === "all") return { from: "", to: "" };
   if (name === "month") return months(y, m, m);
-  if (name === "quarter") { // the last complete one: Jan-Mar, Apr-Jun, Jul-Sep or Oct-Dec
-    var end = Math.floor((m - 1) / 3) * 3;
+  // Quarters are Jan-Mar, Apr-Jun, Jul-Sep and Oct-Dec. "end" is the last month of the one before this.
+  var end = Math.floor((m - 1) / 3) * 3;
+  if (name === "quarter") return months(y, end + 1, end + 3);
+  if (name === "lastQuarter") {
     return end ? months(y, end - 2, end) : months(y - 1, 10, 12);
   }
   return months(y, 1, 12);
