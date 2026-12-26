@@ -618,3 +618,22 @@ tr.link-row:focus-visible td, tr.fy-row:focus-visible td { background: var(--pan
   .mc-agenda { display: block; }
   .mc-title { min-width: 0; flex: 1; font-size: 16px; }
 }
+
+/* ---------- Phones: the parts of the card tables only Jobs has ---------- */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  /* Turned sideways there isn't room for the side column as well */
+  .job-layout { grid-template-columns: minmax(0, 1fr); }
+  .cards .c-total { padding-top: 26px !important; }
+  .cards .cell-date { width: 100%; padding: 6px 0; }
+  .cards .btn-row.nowrap { flex-wrap: wrap; }
+  .inv-table .btn-row { justify-content: flex-start; }
+  /* The history table's headings are its sort buttons, so they stay */
+  .hist-table.cards > thead { display: block; }
+  .hist-table.cards > thead > tr { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+  .hist-table.cards th { position: static; min-height: 40px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  .items-actions select { max-width: 100%; }
+  .subs-head .btn { white-space: nowrap; flex-shrink: 0; }
+  /* Two figures side by side: keep big amounts inside their boxes */
+  .stat-grid-4 .stat-card, .fin-stats .stat-card { padding: 16px 14px; min-width: 0; }
+  .stat-grid-4 .stat-value, .fin-stats .stat-value { font-size: 20px; overflow-wrap: anywhere; }
+}

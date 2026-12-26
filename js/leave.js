@@ -211,20 +211,20 @@ function renderLeave() {
   var logRows = L.rows.map(function (r) {
     var cls = { holiday: "tag-Holiday", bank: "tag-Holiday", "toil-in": "tag-TOIL", "toil-out": "tag-TOIL" }[r.kind];
     return '<tr class="' + (r.future ? "leave-future" : "") + '">' +
-      '<td class="mono date-cell">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">upcoming</span>' : '') + '</td>' +
-      '<td class="leave-what"><span class="tag ' + cls + '">' + r.label + '</span>' + ((r.note || r.e.notes) ? '<div class="leave-note" title="' + escapeHtml(r.note || r.e.notes) + '">' + escapeHtml(r.note || r.e.notes) + '</div>' : '') + '</td>' +
-      '<td class="num">' + r.amount + '</td>' +
-      '<td class="num">' + daysCell(r.holLeft) + '</td>' +
-      '<td class="num">' + daysCell(r.bankLeft * leaveDayHours()) + '</td>' +
-      '<td class="num">' + hrsDaysCell(r.toilBal) + '</td>' +
+      '<td class="mono date-cell c-main">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">upcoming</span>' : '') + '</td>' +
+      '<td class="leave-what c-full"><span class="tag ' + cls + '">' + r.label + '</span>' + ((r.note || r.e.notes) ? '<div class="leave-note" title="' + escapeHtml(r.note || r.e.notes) + '">' + escapeHtml(r.note || r.e.notes) + '</div>' : '') + '</td>' +
+      '<td class="num c-end" data-label="Used / added">' + r.amount + '</td>' +
+      '<td class="num" data-label="Holiday left">' + daysCell(r.holLeft) + '</td>' +
+      '<td class="num" data-label="Bank hols left">' + daysCell(r.bankLeft * leaveDayHours()) + '</td>' +
+      '<td class="num" data-label="TOIL balance">' + hrsDaysCell(r.toilBal) + '</td>' +
     '</tr>';
   }).join("");
-  var opening = '<tr class="leave-open"><td class="mono date-cell">1 Jan</td><td colspan="2">Start of ' + year + (a.carry ? ' (incl. ' + fmtDays(num0(a.carry) * leaveDayHours()) + ' carried over)' : '') + '</td>' +
-    '<td class="num">' + daysCell(L.holAllowH) + '</td><td class="num">' + daysCell(L.bankAllow * leaveDayHours()) + '</td><td class="num">' + hrsDaysCell(L.toilBefore) + '</td></tr>';
+  var opening = '<tr class="leave-open"><td class="mono date-cell c-main">1 Jan</td><td class="c-full" colspan="2">Start of ' + year + (a.carry ? ' (incl. ' + fmtDays(num0(a.carry) * leaveDayHours()) + ' carried over)' : '') + '</td>' +
+    '<td class="num" data-label="Holiday left">' + daysCell(L.holAllowH) + '</td><td class="num" data-label="Bank hols left">' + daysCell(L.bankAllow * leaveDayHours()) + '</td><td class="num" data-label="TOIL balance">' + hrsDaysCell(L.toilBefore) + '</td></tr>';
 
   return toolbar + allowance + stats +
     '<div class="section-title">Holiday &amp; TOIL log <span class="section-sub">' + year + ' · every day off and every hour of TOIL, with what’s left after each</span></div>' +
-    '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-table"><thead><tr><th>Date</th><th>What</th><th class="num">Used / added</th><th class="num">Holiday left</th><th class="num">Bank hols left</th><th class="num">TOIL balance</th></tr></thead><tbody>' +
+    '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-table cards"><thead><tr><th>Date</th><th>What</th><th class="num">Used / added</th><th class="num">Holiday left</th><th class="num">Bank hols left</th><th class="num">TOIL balance</th></tr></thead><tbody>' +
       opening + (logRows || '<tr><td colspan="6" style="text-align:center;color:var(--ink-dim);padding:22px;">No holiday or TOIL in ' + year + ' yet. Log a Holiday or TOIL day in All Data, or bank overtime as TOIL.</td></tr>') +
     '</tbody></table></div></div>' +
     '<div class="section-title">Bank holidays ' + year + ' <span class="section-sub">England &amp; Wales</span></div>' +

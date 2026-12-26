@@ -390,14 +390,14 @@ function renderExpenseForm(existing) {
   var noDay = e.frequency === "weekly" || e.frequency === "one-off";
   return '<div class="card entry-form" id="expenseForm">' +
     '<div class="form-grid">' +
-      '<div class="field"><label>Name</label><input type="text" id="x_name" value="' + escapeHtml(e.name) + '" placeholder="e.g. Car insurance…"></div>' +
+      '<div class="field"><label>Name</label><input class="field-input" type="text" id="x_name" value="' + escapeHtml(e.name) + '" placeholder="e.g. Car insurance…"></div>' +
       '<div class="field"><label>Category</label><select id="x_category">' + catOpts + '</select></div>' +
-      '<div class="field"><label>Amount (£)</label><input type="number" step="0.01" min="0" id="x_amount" value="' + escapeHtml(e.amount) + '"></div>' +
+      '<div class="field"><label>Amount (£)</label><input class="field-input" type="number" step="0.01" min="0" id="x_amount" value="' + escapeHtml(e.amount) + '"></div>' +
       '<div class="field"><label>How often</label><select id="x_frequency">' + freqOpts + '</select></div>' +
-      '<div class="field"><label id="x_start_label">' + (e.frequency === "one-off" ? "Date paid" : "First payment") + '</label><input type="date" id="x_start" value="' + escapeHtml(e.start_date) + '"></div>' +
-      '<div class="field"><label>Ends (optional)</label><input type="date" id="x_end" value="' + escapeHtml(e.end_date || "") + '"' + (e.frequency === "one-off" ? " disabled" : "") + '></div>' +
-      '<div class="field"><label>Payment day (optional)</label><input type="number" min="1" max="31" step="1" id="x_day" value="' + escapeHtml(e.payment_day || "") + '" placeholder="1–31"' + (noDay ? " disabled" : "") + '></div>' +
-      '<div class="field full"><label>Notes</label><input type="text" id="x_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
+      '<div class="field"><label id="x_start_label">' + (e.frequency === "one-off" ? "Date paid" : "First payment") + '</label><input class="field-input" type="date" id="x_start" value="' + escapeHtml(e.start_date) + '"></div>' +
+      '<div class="field"><label>Ends (optional)</label><input class="field-input" type="date" id="x_end" value="' + escapeHtml(e.end_date || "") + '"' + (e.frequency === "one-off" ? " disabled" : "") + '></div>' +
+      '<div class="field"><label>Payment day (optional)</label><input class="field-input" type="number" min="1" max="31" step="1" id="x_day" value="' + escapeHtml(e.payment_day || "") + '" placeholder="1–31"' + (noDay ? " disabled" : "") + '></div>' +
+      '<div class="field full"><label>Notes</label><input class="field-input" type="text" id="x_notes" value="' + escapeHtml(e.notes) + '" placeholder="Optional…"></div>' +
     '</div>' +
     '<div class="form-preview" id="expensePreview">' + expensePreviewText(e) + '</div>' +
     '<div class="btn-row">' +
@@ -496,13 +496,13 @@ function renderExpenses() {
     var status = !e.active ? '<span class="tag tag-none"' + (since ? ' title="Paused since ' + escapeHtml(fmtDate(since.from)) + '"' : '') + '>Paused</span>' +
       (since ? '<div class="exp-note">since ' + escapeHtml(fmtDate(since.from)) + '</div>' : '') : ended ? '<span class="tag tag-none">Ended</span>' : "";
     return '<tr class="' + (!e.active || ended ? "exp-paused" : "") + '">' +
-      '<td class="exp-name-cell" title="' + escapeHtml(e.notes) + '">' + escapeHtml(e.name) + (e.notes ? '<div class="exp-note">' + escapeHtml(e.notes) + '</div>' : '') + '</td>' +
-      '<td>' + escapeHtml(e.category) + '</td>' +
-      '<td class="num">' + fmtPay(e.amount) + '</td>' +
-      '<td>' + f.label + (e.payment_day && f.months ? ' <span class="exp-muted">(' + ordinal(e.payment_day) + ')</span>' : '') + '</td>' +
-      '<td class="num">' + (e.frequency === "one-off" ? "—" : fmtPay(monthlyEquivalent(e))) + '</td>' +
-      '<td class="mono date-cell">' + (next ? fmtDate(next) : "—") + '</td>' +
-      '<td>' + status + '</td>' +
+      '<td class="exp-name-cell c-main" title="' + escapeHtml(e.notes) + '">' + escapeHtml(e.name) + (e.notes ? '<div class="exp-note">' + escapeHtml(e.notes) + '</div>' : '') + '</td>' +
+      '<td class="c-half" data-label="Category">' + escapeHtml(e.category) + '</td>' +
+      '<td class="num c-end" data-label="Amount">' + fmtPay(e.amount) + '</td>' +
+      '<td class="c-half" data-label="How often">' + f.label + (e.payment_day && f.months ? ' <span class="exp-muted">(' + ordinal(e.payment_day) + ')</span>' : '') + '</td>' +
+      '<td class="num c-half" data-label="Per month">' + (e.frequency === "one-off" ? "—" : fmtPay(monthlyEquivalent(e))) + '</td>' +
+      '<td class="mono date-cell c-half" data-label="Next payment">' + (next ? fmtDate(next) : "—") + '</td>' +
+      '<td class="c-full">' + status + '</td>' +
       '<td class="actions-cell"><div class="row-actions">' +
         '<button class="icon-btn" data-exp-edit="' + e.id + '" aria-label="Edit ' + escapeHtml(e.name) + '">Edit</button>' +
         '<button class="icon-btn" data-exp-toggle="' + e.id + '" aria-label="' + (e.active ? "Pause " : "Resume ") + escapeHtml(e.name) + '">' + (e.active ? "Pause" : "Resume") + '</button>' +
@@ -517,7 +517,7 @@ function renderExpenses() {
     '<div class="section-title">Due this month <span class="section-sub">' + monthName + '</span></div>' +
     '<div class="card month-table exp-due"><table><thead><tr><th>Day</th><th>Expense</th><th class="exp-cat-head">Category</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + dueRows + '</tbody></table></div>' +
     '<div class="section-title">Your expenses</div>' +
-    '<div class="card log-table-wrap"><table class="log-table exp-table"><thead><tr>' +
+    '<div class="card log-table-wrap"><table class="log-table exp-table cards"><thead><tr>' +
       '<th>Name</th><th>Category</th><th class="num">Amount</th><th>How often</th><th class="num">Per month</th><th>Next payment</th><th></th><th class="actions-col"></th>' +
     '</tr></thead><tbody>' + listRows + '</tbody></table></div>' +
     renderExpenseYearView();
@@ -544,10 +544,10 @@ function renderExpenseYearView() {
   var rows = view.months.map(function (m) {
     var future = m.key > current;
     return '<tr class="' + (future ? "exp-future" : "") + (m.key === current ? " exp-current" : "") + '">' +
-      '<td class="m-label">' + monthLabel(m.key) + '</td>' +
-      '<td class="num">' + (usingCustomEarnings() ? earningsInput(m.key) : fmtPay(m.earnings)) + '</td>' +
-      '<td class="num">' + fmtPay(m.expenses) + '</td>' +
-      '<td class="num ' + (m.left < 0 ? "exp-neg" : "") + '">' + fmtMoney(m.left) + '</td>' +
+      '<td class="m-label c-main">' + monthLabel(m.key) + '</td>' +
+      '<td class="num c-half" data-label="Earnings">' + (usingCustomEarnings() ? earningsInput(m.key) : fmtPay(m.earnings)) + '</td>' +
+      '<td class="num c-half" data-label="Expenses">' + fmtPay(m.expenses) + '</td>' +
+      '<td class="num c-end ' + (m.left < 0 ? "exp-neg" : "") + '" data-label="Left over">' + fmtMoney(m.left) + '</td>' +
     '</tr>';
   }).join("");
   var t = view.totals;
@@ -564,9 +564,9 @@ function renderExpenseYearView() {
       '<div class="card stat-card"><div class="stat-label">Expenses</div><div class="stat-value">' + fmtPay(t.expenses) + '</div><div class="stat-sub">' + periodLabel(mode, year) + '</div></div>' +
       '<div class="card stat-card"><div class="stat-label">Left over</div><div class="stat-value ' + (t.left < 0 ? "exp-neg" : "exp-pos") + '">' + fmtMoney(t.left) + '</div><div class="stat-sub">Earnings minus expenses</div></div>' +
     '</div>' +
-    '<div class="card month-table"><table><thead><tr><th>Month</th><th class="num">Earnings</th><th class="num">Expenses</th><th class="num">Left over</th></tr></thead>' +
+    '<div class="card month-table"><table class="cards"><thead><tr><th>Month</th><th class="num">Earnings</th><th class="num">Expenses</th><th class="num">Left over</th></tr></thead>' +
       '<tbody>' + rows + '</tbody>' +
-      '<tfoot><tr class="exp-total"><td class="m-label">Total</td><td class="num">' + fmtPay(t.earnings) + '</td><td class="num">' + fmtPay(t.expenses) + '</td><td class="num ' + (t.left < 0 ? "exp-neg" : "") + '">' + fmtMoney(t.left) + '</td></tr></tfoot>' +
+      '<tfoot><tr class="exp-total"><td class="m-label c-main">Total</td><td class="num c-half" data-label="Earnings">' + fmtPay(t.earnings) + '</td><td class="num c-half" data-label="Expenses">' + fmtPay(t.expenses) + '</td><td class="num c-end ' + (t.left < 0 ? "exp-neg" : "") + '" data-label="Left over">' + fmtMoney(t.left) + '</td></tr></tfoot>' +
     '</table></div>' +
     '<p class="footnote">' + (usingCustomEarnings()
       ? 'Earnings are the ' + (earningsAfterTax() ? 'after-tax' : 'before-tax') + ' amounts you\u2019ve typed in for each month (change where they come from in Settings). '

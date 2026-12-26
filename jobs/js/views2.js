@@ -21,15 +21,15 @@ function renderClients() {
   var rows = list.map(function (c) {
     var st = clientStats(c.id);
     return '<tr class="link-row" tabindex="0" data-action="open-client" data-id="' + attr(c.id) + '">' +
-      '<td><div class="lr-title">' + escapeHtml(c.name || "(no name)") + '</div><div class="lr-sub">' + escapeHtml(c.contact || "") + '</div></td>' +
-      '<td>' + escapeHtml(c.email || "") + '</td>' +
-      '<td class="num">' + st.jobs.length + '</td>' +
-      '<td class="num">' + money(st.billed) + '</td>' +
-      '<td class="num">' + (st.owed ? money(st.owed) : "—") + '</td></tr>';
+      '<td class="c-full"><div class="lr-title">' + escapeHtml(c.name || "(no name)") + '</div><div class="lr-sub">' + escapeHtml(c.contact || "") + '</div></td>' +
+      '<td class="c-full">' + escapeHtml(c.email || "") + '</td>' +
+      '<td class="num" data-label="Jobs">' + st.jobs.length + '</td>' +
+      '<td class="num" data-label="Invoiced">' + money(st.billed) + '</td>' +
+      '<td class="num" data-label="Owed">' + (st.owed ? money(st.owed) : "—") + '</td></tr>';
   }).join("");
   return '<div class="log-toolbar"><div class="section-sub">' + list.length + ' client' + (list.length === 1 ? "" : "s") + '</div>' +
     '<div class="btn-row">' + btn("＋ Add client", "new-client", { cls: "btn-primary" }) + '</div></div>' +
-    '<div class="card log-table-wrap"><table class="log-table"><thead><tr><th>Client</th><th>Email</th><th class="num">Jobs</th><th class="num">Invoiced</th><th class="num">Owed</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    '<div class="card log-table-wrap"><table class="log-table cards"><thead><tr><th>Client</th><th>Email</th><th class="num">Jobs</th><th class="num">Invoiced</th><th class="num">Owed</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 function renderClientPage(id) {
   var c = byId(state.data.clients, id);
@@ -160,18 +160,18 @@ function renderClientHistory(c) {
     var status = i ? '<span class="tag ' + (i.status === "paid" ? "ds-paid" : isOverdue(i) ? "ds-overdue" : "ds-" + i.status) + '">' + escapeHtml(invoiceStatusText(i)) + '</span>'
       : '<span class="tag ' + (j.status === "Cancelled" ? "st-cancelled" : "ds-draft") + '">' + (j.status === "Cancelled" ? "Cancelled" : "Not invoiced") + '</span>';
     return '<tr>' +
-      '<td><a class="ref-link" href="#/jobs/' + encodeURIComponent(j.id) + '">' + escapeHtml(j.ref || "—") + '</a></td>' +
-      '<td class="hist-job">' + escapeHtml(j.title || "Untitled job") + (j.projectId && projectById(j.projectId) ? '<div class="lr-sub">' + escapeHtml(projectById(j.projectId).name) + '</div>' : "") + '</td>' +
-      '<td class="date-cell">' + (jobStartDate(j) ? fmtDate(jobStartDate(j)) : "—") + '</td>' +
-      '<td>' + (i ? '<a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' : "—") + '</td>' +
-      '<td class="date-cell">' + (i ? histDate(i, "date") : "—") + '</td>' +
-      '<td class="date-cell">' + (i ? histDate(i, "due") : "—") + '</td>' +
-      '<td class="num">' + (i ? money(docTotals(i).gross) : "—") + '</td>' +
-      '<td>' + status + '</td>' +
-      '<td class="date-cell">' + (i && i.status === "paid" ? histDate(i, "paidDate") : "—") + '</td></tr>';
+      '<td class="c-main"><a class="ref-link" href="#/jobs/' + encodeURIComponent(j.id) + '">' + escapeHtml(j.ref || "—") + '</a></td>' +
+      '<td class="hist-job c-full">' + escapeHtml(j.title || "Untitled job") + (j.projectId && projectById(j.projectId) ? '<div class="lr-sub">' + escapeHtml(projectById(j.projectId).name) + '</div>' : "") + '</td>' +
+      '<td class="date-cell c-half" data-label="Job date">' + (jobStartDate(j) ? fmtDate(jobStartDate(j)) : "—") + '</td>' +
+      '<td class="c-half" data-label="Invoice">' + (i ? '<a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' : "—") + '</td>' +
+      '<td class="date-cell c-half" data-label="Inv date">' + (i ? histDate(i, "date") : "—") + '</td>' +
+      '<td class="date-cell c-half" data-label="Due date">' + (i ? histDate(i, "due") : "—") + '</td>' +
+      '<td class="num c-end">' + (i ? money(docTotals(i).gross) : "—") + '</td>' +
+      '<td class="c-half" data-label="Status">' + status + '</td>' +
+      '<td class="date-cell c-half" data-label="Date paid">' + (i && i.status === "paid" ? histDate(i, "paidDate") : "—") + '</td></tr>';
   }).join("");
   return '<div class="card log-table-wrap hist-card"><div class="cap-head"><span class="cap-title">Job &amp; invoice history</span><span class="lr-sub">' + icon("pencil") + ' Click any date to edit</span></div>' +
-    '<div class="table-scroll"><table class="log-table hist-table"><thead><tr>' + th("ref", "Job ref") + th("job", "Job") + th("jobDate", "Job date") + th("invoice", "Invoice") +
+    '<div class="table-scroll"><table class="log-table hist-table cards"><thead><tr>' + th("ref", "Job ref") + th("job", "Job") + th("jobDate", "Job date") + th("invoice", "Invoice") +
       th("invDate", "Inv date") + th("due", "Due date") + th("amount", "Amount", "num") + th("status", "Status") + th("paid", "Date paid") + '</tr></thead><tbody>' +
     (body || '<tr><td colspan="9" class="list-empty">No jobs for this client yet.</td></tr>') + '</tbody></table></div></div>';
 }
@@ -198,12 +198,12 @@ function renderStatement(c) {
       (ranged ? btn("Download full history", "stmt-pdf-all", { id: c.id, disabled: !st.any }) : "") +
       (unpaid.length ? btn("Download " + unpaid.length + " unpaid invoice" + (unpaid.length === 1 ? "" : "s"), "stmt-unpaid", { id: c.id }) : "") + '</div>';
   var cell = function (n) { return n ? money(n) : ""; };
-  var body = (st.from ? '<tr class="stmt-bf"><td class="date-cell">' + fmtDate(st.from) + '</td><td></td><td>Balance brought forward</td><td></td><td></td><td></td><td class="num">' + money(st.opening) + '</td></tr>' : "") +
+  var body = (st.from ? '<tr class="stmt-bf"><td class="date-cell c-main">' + fmtDate(st.from) + '</td><td></td><td class="c-full">Balance brought forward</td><td></td><td></td><td></td><td class="num c-end" data-label="Balance">' + money(st.opening) + '</td></tr>' : "") +
     st.rows.map(function (r) {
-      return '<tr' + (r.detail === "Payment" ? ' class="stmt-pay"' : "") + '><td class="date-cell">' + fmtDate(r.date) + '</td>' +
-        '<td><a class="ref-link" href="#/doc/' + encodeURIComponent(r.inv.id) + '">' + escapeHtml(r.ref) + '</a></td>' +
-        '<td class="stmt-detail" title="' + attr(r.detail) + '">' + escapeHtml(r.detail) + '</td><td class="date-cell">' + (r.due ? fmtDate(r.due) : "") + '</td>' +
-        '<td class="num">' + cell(r.charge) + '</td><td class="num">' + cell(r.paid) + '</td><td class="num">' + money(r.balance) + '</td></tr>';
+      return '<tr' + (r.detail === "Payment" ? ' class="stmt-pay"' : "") + '><td class="date-cell c-main">' + fmtDate(r.date) + '</td>' +
+        '<td class="c-half"><a class="ref-link" href="#/doc/' + encodeURIComponent(r.inv.id) + '">' + escapeHtml(r.ref) + '</a></td>' +
+        '<td class="stmt-detail c-half" title="' + attr(r.detail) + '">' + escapeHtml(r.detail) + '</td><td class="date-cell c-half" data-label="Due">' + (r.due ? fmtDate(r.due) : "") + '</td>' +
+        '<td class="num c-half" data-label="Charge">' + cell(r.charge) + '</td><td class="num c-half" data-label="Paid">' + cell(r.paid) + '</td><td class="num c-end" data-label="Balance">' + money(r.balance) + '</td></tr>';
     }).join("");
   if (!st.rows.length) body += '<tr><td colspan="7" class="list-empty">' + (st.any ? "Nothing in these dates." : "No invoices sent to this client yet — sent and paid invoices show here.") + '</td></tr>';
   var summary = '<div class="stmt-summary">' +
@@ -213,7 +213,7 @@ function renderStatement(c) {
       '<div><span class="stat-label">' + (st.to && st.to < todayIso() ? "Balance at " + fmtDate(st.to) : "Balance outstanding") + '</span><b class="accent">' + money(st.closing) + '</b></div></div>';
   return '<div class="card log-table-wrap stmt-card"><div class="cap-head"><span class="cap-title">Invoices &amp; payments</span><span class="lr-sub">' + escapeHtml(statementPeriod(st)) + '</span></div>' +
     '<div class="stmt-bar">' + dates + buttons + '</div>' + summary +
-    '<div class="table-scroll"><table class="log-table stmt-table"><thead><tr><th>Date</th><th>Reference</th><th>Detail</th><th>Due</th><th class="num">Charge</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead><tbody>' +
+    '<div class="table-scroll"><table class="log-table stmt-table cards"><thead><tr><th>Date</th><th>Reference</th><th>Detail</th><th>Due</th><th class="num">Charge</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead><tbody>' +
     body + '</tbody></table></div></div>';
 }
 
@@ -222,16 +222,16 @@ function renderPrices() {
   var list = state.data.products;
   var rows = list.map(function (p) {
     return '<tr' + (p.active === false ? ' class="muted-row"' : "") + '>' +
-      '<td>' + bound("product", p.id, "name", p.name, { label: "Product name", placeholder: "e.g. Day rate (10 hrs)…" }) + '</td>' +
-      '<td>' + bound("product", p.id, "desc", p.desc, { label: "Product note", placeholder: "Optional note…" }) + '</td>' +
-      '<td class="qty-cell">' + bound("product", p.id, "qty", p.qty, { num: true, cls: "num-input" }) + '</td>' +
-      '<td class="price-cell">' + bound("product", p.id, "price", p.price, { num: true, cls: "num-input" }) + '</td>' +
-      '<td class="center">' + bound("product", p.id, "active", p.active !== false, { type: "checkbox", rerender: true }) + '</td>' +
-      '<td class="actions-cell"><button class="btn btn-ghost btn-sm btn-danger" data-action="product-delete" data-id="' + attr(p.id) + '" title="Delete">✕</button></td></tr>';
+      '<td class="c-wide">' + bound("product", p.id, "name", p.name, { label: "Product name", placeholder: "e.g. Day rate (10 hrs)…" }) + '</td>' +
+      '<td class="c-full" data-label="Note">' + bound("product", p.id, "desc", p.desc, { label: "Product note", placeholder: "Optional note…" }) + '</td>' +
+      '<td class="qty-cell" data-label="Default qty">' + bound("product", p.id, "qty", p.qty, { num: true, cls: "num-input" }) + '</td>' +
+      '<td class="price-cell" data-label="Price">' + bound("product", p.id, "price", p.price, { num: true, cls: "num-input" }) + '</td>' +
+      '<td class="center" data-label="In use">' + bound("product", p.id, "active", p.active !== false, { type: "checkbox", rerender: true }) + '</td>' +
+      '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="product-delete" data-id="' + attr(p.id) + '" title="Delete">✕</button></td></tr>';
   }).join("");
   return '<div class="log-toolbar"><div class="settings-help">Day rates, half days, per diems, overtime — anything you charge regularly. Pick them on a job instead of typing them each time.</div>' +
     '<div class="btn-row">' + (list.length ? "" : btn("Add common rates", "products-starter")) + btn("＋ Add item", "product-add", { cls: "btn-primary" }) + '</div></div>' +
-    (list.length ? '<div class="card log-table-wrap"><table class="log-table items-table"><thead><tr><th>Name</th><th>Note</th><th class="qty-cell">Default qty</th><th class="price-cell">Price</th><th class="center">In use</th><th class="actions-col"></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    (list.length ? '<div class="card log-table-wrap"><table class="log-table items-table cards"><thead><tr><th>Name</th><th>Note</th><th class="qty-cell">Default qty</th><th class="price-cell">Price</th><th class="center">In use</th><th class="actions-col"></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : emptyBlock("Your price list is empty", "Add your rates, or start with a few common ones and edit the prices.", ""));
 }
 
@@ -273,20 +273,20 @@ function renderInvoices() {
     if (i.projectId && projectById(i.projectId)) act += btn("Project", "open-project-client", { id: i.projectId, cls: "btn-sm" });
     else if (jobs.length === 1) act += btn("Job", "open-job", { id: jobs[0].id, cls: "btn-sm" });
     return '<tr>' +
-      '<td><a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' + (isInv ? "" : '<div class="lr-sub">' + (isCr ? "Credit note" : "Quote") + '</div>') + '</td>' +
-      '<td><div class="inv-title">' + escapeHtml(i.title || (jobs[0] && jobs[0].title) || "—") + '</div><div class="inv-client">' + escapeHtml(i.client.name || "") + '</div>' +
+      '<td class="c-main"><a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' + (isInv ? "" : '<div class="lr-sub">' + (isCr ? "Credit note" : "Quote") + '</div>') + '</td>' +
+      '<td class="c-full"><div class="inv-title">' + escapeHtml(i.title || (jobs[0] && jobs[0].title) || "—") + '</div><div class="inv-client">' + escapeHtml(i.client.name || "") + '</div>' +
         '<div class="lr-sub">' + fmtDate(i.date) + (isCr ? (against ? " · against " + escapeHtml(against.number) : "") + (i.refundDate ? " · refunded " + fmtDate(i.refundDate) : "")
           : (isInv && i.status !== "paid" && i.status !== "void" && !isCredited(i) ? " · due " + fmtDate(i.due) : "") + (i.status === "paid" && i.paidDate ? " · paid " + fmtDate(i.paidDate) : "")) + '</div></td>' +
-      '<td><span class="tag ' + cls + '">' + escapeHtml(invoiceStatusText(i)) + '</span></td>' +
-      '<td class="num inv-total">' + (isCr ? money(-docTotals(i).gross) : money(docTotals(i).gross)) + '</td>' +
-      '<td class="inv-actions"><div class="btn-row nowrap">' + act + '</div></td></tr>';
+      '<td class="c-full"><span class="tag ' + cls + '">' + escapeHtml(invoiceStatusText(i)) + '</span></td>' +
+      '<td class="num inv-total c-end">' + (isCr ? money(-docTotals(i).gross) : money(docTotals(i).gross)) + '</td>' +
+      '<td class="inv-actions c-full"><div class="btn-row nowrap">' + act + '</div></td></tr>';
   }).join("");
   return '<div class="stat-grid fin-stats">' +
       stat("Settled income", money(settledTotal), money(paidYear) + " this tax year (" + taxYearLabel(y) + ")", "good") +
       stat("Accounts receivable", money(sumOwed(owing)), overdue.length ? money(sumOwed(overdue)) + " overdue" : owing.length ? "Nothing overdue" : "Nothing owed", overdue.length ? "warn" : "info") +
     '</div>' +
     '<div class="card log-table-wrap inv-card"><div class="cap-head inv-head"><div><div class="inv-card-title">' + escapeHtml(f.key === "active" ? "Invoices" : f.label) + '</div><div class="lr-sub">' + (f.key === "active" ? "Active invoices shown by default" : list.length + " shown") + '</div></div>' + chips + '</div>' +
-    '<div class="table-scroll"><table class="log-table inv-table"><thead><tr><th>Doc ref</th><th>Project / description</th><th>Status</th><th class="num">Total</th><th class="inv-actions">Actions</th></tr></thead><tbody>' +
+    '<div class="table-scroll"><table class="log-table inv-table cards"><thead><tr><th>Doc ref</th><th>Project / description</th><th>Status</th><th class="num">Total</th><th class="inv-actions">Actions</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="5" class="list-empty">Nothing here.</td></tr>') + '</tbody></table></div></div>';
 }
 function sumGross(list) { return round2(list.reduce(function (s, i) { return s + docTotals(i).gross; }, 0)); }
@@ -317,10 +317,10 @@ function renderDocPage(id) {
   var editor = "";
   if (draft) {
     var items = d.items.map(function (it) {
-      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
-        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="actions-cell"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">✕</button></td></tr>';
+      return '<tr><td class="c-wide">' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
+        '<td class="qty-cell c-half" data-label="Qty">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="price-cell c-half" data-label="Unit price">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">✕</button></td></tr>';
     }).join("");
     editor = '<div class="card job-card no-print"><div class="settings-title">Edit ' + (isInv ? "invoice" : "quote") + '</div>' +
       '<div class="form-grid">' +
@@ -333,7 +333,7 @@ function renderDocPage(id) {
           (state.data.settings.termsText && d.terms !== state.data.settings.termsText ?
             '<div class="btn-row terms-btns">' + btn("Use terms from Settings", "doc-terms-template", { id: d.id, cls: "btn-sm" }) + '</div>' : ""), "full") +
       '</div>' +
-      '<div class="log-table-wrap"><table class="log-table items-table"><thead><tr><th>Description</th><th class="qty-cell">Qty</th><th class="price-cell">Price</th><th class="actions-col"></th></tr></thead><tbody>' + items + '</tbody></table></div>' +
+      '<div class="log-table-wrap"><table class="log-table items-table cards"><thead><tr><th>Description</th><th class="qty-cell">Qty</th><th class="price-cell">Price</th><th class="actions-col"></th></tr></thead><tbody>' + items + '</tbody></table></div>' +
       '<div class="btn-row items-actions">' + btn("＋ Add line", "doc-item-add", { id: d.id, cls: "btn-sm" }) + '</div></div>';
   }
 
@@ -382,10 +382,10 @@ function renderCreditPage(d) {
   var editor = "";
   if (draft) {
     var items = d.items.map(function (it) {
-      return '<tr><td>' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
-        '<td class="qty-cell">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="price-cell">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
-        '<td class="actions-cell"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">\u2715</button></td></tr>';
+      return '<tr><td class="c-wide">' + bound("doc-items", d.id, "desc", it.desc, { label: "Description", sub: it.id, rerender: true }) + '</td>' +
+        '<td class="qty-cell c-half" data-label="Qty">' + bound("doc-items", d.id, "qty", it.qty, { label: "Quantity", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="price-cell c-half" data-label="Unit price">' + bound("doc-items", d.id, "price", it.price, { label: "Unit price", sub: it.id, num: true, cls: "num-input", rerender: true }) + '</td>' +
+        '<td class="actions-cell c-x"><button class="btn btn-ghost btn-sm btn-danger" data-action="doc-item-del" data-id="' + attr(d.id) + '" data-sub="' + attr(it.id) + '">\u2715</button></td></tr>';
     }).join("");
     editor = '<div class="card job-card no-print"><div class="settings-title">Edit credit note</div>' +
       '<div class="lr-sub credit-help">Starts as a copy of ' + (inv ? escapeHtml(inv.number) : "the invoice") + '. Change the lines to what you\u2019re crediting: lower a quantity or price, or remove lines. Up to <b>' + money(left) + '</b> can be credited on this invoice.</div>' +
@@ -394,7 +394,7 @@ function renderCreditPage(d) {
         field("Number", bound("doc", d.id, "number", d.number, { rerender: true })) +
         field("Reason (shown on the credit note)", bound("doc", d.id, "summary", d.summary, { type: "textarea", rows: 2, rerender: true, placeholder: "e.g. Show cut short - one hour not worked" }), "full") +
       '</div>' +
-      '<div class="log-table-wrap"><table class="log-table items-table"><thead><tr><th>Description</th><th class="qty-cell">Qty</th><th class="price-cell">Price</th><th class="actions-col"></th></tr></thead><tbody>' + items + '</tbody></table></div>' +
+      '<div class="log-table-wrap"><table class="log-table items-table cards"><thead><tr><th>Description</th><th class="qty-cell">Qty</th><th class="price-cell">Price</th><th class="actions-col"></th></tr></thead><tbody>' + items + '</tbody></table></div>' +
       '<div class="btn-row items-actions">' + btn("\uFF0B Add line", "doc-item-add", { id: d.id, cls: "btn-sm" }) + '</div>' +
       (t.gross > left + 0.005 ? '<div class="import-note credit-warn">This is more than can be credited on ' + escapeHtml(inv ? inv.number : "the invoice") + ' (' + money(left) + ' left).</div>' : "") +
     '</div>';

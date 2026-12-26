@@ -66,22 +66,22 @@ function renderExpenses() {
     var rows = !open ? "" : list.map(function (e) {
       var job = jobById(e.jobId);
       var inv = e.invoiceId ? '<span class="tag ds-paid">Invoiced</span>' : e.billable ? '<span class="tag ds-sent">To bill</span>' : '<span class="tag ds-draft">Non-billable</span>';
-      return '<tr><td class="date-cell">' + fmtDate(e.date) + '</td>' +
-        '<td class="exp-merchant">' + escapeHtml(e.merchant || "—") + (e.subId ? '<div class="lr-sub">' + icon("refresh") + ' subscription</div>' : "") + '</td>' +
-        '<td class="exp-desc">' + escapeHtml(e.desc || "") + (e.notes ? '<div class="lr-sub">' + escapeHtml(e.notes) + '</div>' : "") + '</td>' +
-        '<td><span class="tag cat-pill">' + escapeHtml(e.category || "") + '</span></td>' +
-        '<td>' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(job.ref || job.title) + '</a>' : '<span class="lr-sub">—</span>') + '</td>' +
-        '<td class="num"><b>' + money(e.amount) + '</b>' + (vatOn() && num(e.vat) ? '<div class="lr-sub">VAT ' + money(e.vat) + '</div>' : "") +
+      return '<tr><td class="date-cell c-full">' + fmtDate(e.date) + '</td>' +
+        '<td class="exp-merchant c-main">' + escapeHtml(e.merchant || "—") + (e.subId ? '<div class="lr-sub">' + icon("refresh") + ' subscription</div>' : "") + '</td>' +
+        '<td class="exp-desc c-full">' + escapeHtml(e.desc || "") + (e.notes ? '<div class="lr-sub">' + escapeHtml(e.notes) + '</div>' : "") + '</td>' +
+        '<td class="c-half" data-label="Category"><span class="tag cat-pill">' + escapeHtml(e.category || "") + '</span></td>' +
+        '<td class="c-half" data-label="Job">' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(job.ref || job.title) + '</a>' : '<span class="lr-sub">—</span>') + '</td>' +
+        '<td class="num c-end"><b>' + money(e.amount) + '</b>' + (vatOn() && num(e.vat) ? '<div class="lr-sub">VAT ' + money(e.vat) + '</div>' : "") +
           (e.receiptPath || e.receiptUrl ? '<div><button class="link-add rcpt-link" data-action="exp-receipt" data-id="' + attr(e.id) + '">' + icon("file") + ' Receipt</button></div>' : '<div class="lr-sub no-rcpt">no receipt</div>') + '</td>' +
-        '<td>' + inv + '</td>' +
+        '<td class="c-half" data-label="Invoice">' + inv + '</td>' +
         '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "exp-edit", { id: e.id, cls: "btn-sm" }) +
           '<button class="icon-only btn-danger" data-action="exp-del" data-id="' + attr(e.id) + '" title="Delete expense" aria-label="Delete expense">' + icon("bin") + '</button></div></td></tr>';
     }).join("") || (open ? '<tr><td colspan="8" class="list-empty">No expenses match.</td></tr>' : "");
-    return '<tbody><tr class="fy-row" tabindex="0" data-action="exp-year" data-id="' + y + '"><td colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
-      ' <span class="lr-sub">' + list.length + ' expense' + (list.length === 1 ? "" : "s") + '</span></td><td class="num"><b>' + money(yTotal) + '</b></td><td colspan="2" class="lr-sub">' + (yBill ? money(yBill) + " to bill" : "") + '</td></tr>' + rows + '</tbody>';
+    return '<tbody><tr class="fy-row" tabindex="0" data-action="exp-year" data-id="' + y + '"><td class="c-main" colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
+      ' <span class="lr-sub">' + list.length + ' expense' + (list.length === 1 ? "" : "s") + '</span></td><td class="num c-end"><b>' + money(yTotal) + '</b></td><td colspan="2" class="lr-sub c-full">' + (yBill ? money(yBill) + " to bill" : "") + '</td></tr>' + rows + '</tbody>';
   }).join("");
   return subsCard + head + stats + filters +
-    '<div class="card log-table-wrap"><div class="table-scroll"><table class="log-table exp-table"><thead><tr><th>Date</th><th>Merchant</th><th>Description</th><th>Category</th><th>Job</th><th class="num">Total</th><th>Inv?</th><th class="actions-col">Actions</th></tr></thead>' + groups + '</table></div></div>';
+    '<div class="card log-table-wrap"><div class="table-scroll"><table class="log-table exp-table cards"><thead><tr><th>Date</th><th>Merchant</th><th>Description</th><th>Category</th><th>Job</th><th class="num">Total</th><th>Inv?</th><th class="actions-col">Actions</th></tr></thead>' + groups + '</table></div></div>';
 }
 
 /* ---------- Mileage ---------- */
@@ -104,20 +104,20 @@ function renderMileage() {
     if (!info.rows.length && y !== cur) return "";
     var rows = !open ? "" : info.rows.slice().reverse().map(function (r) {
       var m = r.trip, job = jobById(m.jobId);
-      return '<tr><td class="date-cell">' + journeyDates(m) + '</td>' +
-        '<td>' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(jobLabel(job)) + '</a>' : "") +
+      return '<tr><td class="date-cell c-full">' + journeyDates(m) + '</td>' +
+        '<td class="c-main">' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(jobLabel(job)) + '</a>' : "") +
           (m.desc && (!job || m.desc !== [job.ref, job.title].filter(Boolean).join(" - ")) ? '<div class="' + (job ? "lr-sub" : "") + '">' + escapeHtml(m.desc) + '</div>' : (job ? "" : '<span class="lr-sub">No job</span>')) + '</td>' +
-        '<td class="route-cell">' + escapeHtml(m.from || "?") + ' <span class="arrow">→</span> ' + escapeHtml(m.to || "?") + '</td>' +
-        '<td><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
-        '<td class="num mile-num">' + r.miles.toFixed(1) + '</td><td class="num mile-val">' + money(r.value) + '</td>' +
+        '<td class="route-cell c-full">' + escapeHtml(m.from || "?") + ' <span class="arrow">→</span> ' + escapeHtml(m.to || "?") + '</td>' +
+        '<td data-label="Leg"><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
+        '<td class="num mile-num" data-label="Miles">' + r.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(r.value) + '</td>' +
         '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) +
           '<button class="icon-only btn-danger" data-action="mile-del" data-id="' + attr(m.id) + '" title="Delete journey" aria-label="Delete journey">' + icon("bin") + '</button></div></td></tr>';
     }).join("");
-    return '<tbody class="fy-group"><tr class="fy-row" tabindex="0" data-action="mile-year" data-id="' + y + '"><td colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
-      ' <span class="lr-sub">' + info.rows.length + ' journey' + (info.rows.length === 1 ? "" : "s") + '</span></td><td class="num mile-num">' + info.miles.toFixed(1) + '</td><td class="num mile-val">' + money(info.value) + '</td>' +
+    return '<tbody class="fy-group"><tr class="fy-row" tabindex="0" data-action="mile-year" data-id="' + y + '"><td class="c-main" colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
+      ' <span class="lr-sub">' + info.rows.length + ' journey' + (info.rows.length === 1 ? "" : "s") + '</span></td><td class="num mile-num" data-label="Miles">' + info.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(info.value) + '</td>' +
       '<td class="actions-cell">' + (info.rows.length ? btn("Export CSV", "export-mileage", { id: String(y), cls: "btn-sm btn-ghost" }) : "") + '</td></tr>' + rows + '</tbody>';
   }).join("");
-  return head + '<div class="card log-table-wrap"><div class="table-scroll"><table class="log-table mile-table"><thead><tr><th>Date</th><th>Description</th><th>Route</th><th>Leg</th><th class="num">Total mi</th><th class="num">Valuation</th><th class="actions-col">Actions</th></tr></thead>' + groups + '</table></div></div>';
+  return head + '<div class="card log-table-wrap"><div class="table-scroll"><table class="log-table mile-table cards"><thead><tr><th>Date</th><th>Description</th><th>Route</th><th>Leg</th><th class="num">Total mi</th><th class="num">Valuation</th><th class="actions-col">Actions</th></tr></thead>' + groups + '</table></div></div>';
 }
 
 /* ---------- Reports ---------- */

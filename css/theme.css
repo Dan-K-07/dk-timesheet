@@ -47,7 +47,7 @@ body.dk-theme #app { max-width: none; padding: 0; }
 .shell { display: flex; min-height: 100vh; }
 .sidebar {
   width: 236px; flex-shrink: 0; background: var(--side-bg); border-right: 1px solid var(--line);
-  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 18px 12px 14px;
+  position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 18px 12px 14px;
 }
 .main { flex: 1; min-width: 0; }
 .main-inner { max-width: 1180px; margin: 0 auto; padding: 28px 32px 64px; }
@@ -61,7 +61,7 @@ body.dk-theme #app { max-width: none; padding: 0; }
 .brand-badge.sm { width: 28px; height: 28px; font-size: 11.5px; border-radius: 8px; }
 .brand-text { font-weight: 800; font-size: 16px; line-height: 1.1; display: flex; flex-direction: column; }
 .brand-text small { font-family: var(--font-mono); font-weight: 400; font-size: 10.5px; color: var(--ink-dim); margin-top: 2px; }
-.side-nav { flex: 1; overflow-y: auto; }
+.side-nav { flex: 1; min-height: 0; overflow-y: auto; }
 .nav-group { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-dim); padding: 14px 10px 6px; }
 .nav-link {
   display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 10px; margin-bottom: 2px;
@@ -69,7 +69,7 @@ body.dk-theme #app { max-width: none; padding: 0; }
 }
 .nav-link:hover { background: var(--panel-2); color: var(--ink); }
 .nav-link.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 12px rgba(76,95,213,0.28); }
-.side-foot { border-top: 1px solid var(--line); padding-top: 12px; }
+.side-foot { flex-shrink: 0; border-top: 1px solid var(--line); padding-top: 12px; }
 .switch-app {
   display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; text-decoration: none;
   background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13.5px; margin-bottom: 10px;
@@ -318,7 +318,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 .mobile-bar .sync-dot.synced + .sync-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- All Data on a phone: each day is a card ---- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .bulk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .day-table, .day-table thead, .day-table tbody { display: block; min-width: 0; }
   .day-table .col-only, .day-table th:not(.check-cell) { display: none; }
@@ -345,4 +345,96 @@ input::-webkit-date-and-time-value { text-align: left; }
   .day-table .actions-cell { grid-area: act; }
   .day-table .row-actions { justify-content: flex-start; margin-left: -10px; }
   .day-table .icon-btn { min-height: 40px; padding: 4px 10px; }
+}
+
+/* ---- Stop iPhones enlarging some of the text when turned sideways ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* ---- Date boxes that sit on their own (Summary, All Data, Documents) ----
+   An empty date box on an iPhone has no width of its own, so give it one. */
+.filters input[type="date"] { min-width: 9.5em; }
+
+/* ---- Phones: the More menu ends where the screen does ----
+   100vh on an iPhone includes the strip behind Safari's bottom bar, which hid
+   Log out. Pinning top and bottom keeps the whole menu in view. */
+@media (max-width: 767px) {
+  .dk-theme .sidebar { bottom: 0; height: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+
+/* ---- Phones: 16px text in boxes ----
+   Safari zooms the page in when a box's text is smaller. The second condition
+   is a phone turned sideways. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .dk-theme input:not([type="checkbox"]):not([type="radio"]), .dk-theme select, .dk-theme textarea,
+  .dk-theme .bulk-bar select { font-size: 16px; }
+}
+
+/* ---- Phones: bigger things to tap, and nothing cut short ---- */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .dk-theme .btn { min-height: 44px; }
+  .dk-theme .btn-sm { min-height: 40px; }
+  .dk-theme .btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
+  .dk-theme .chip { min-height: 40px; padding: 6px 14px; }
+  .dk-theme .icon-btn { min-height: 40px; padding: 4px 10px; }
+  .dk-theme .link-add, .dk-theme .link-btn { min-height: 40px; }
+  .dk-theme .earn-input { min-height: 40px; }
+  .dk-theme .swatch { width: 36px; height: 36px; }
+  .dk-theme .custom-color input[type="color"] { width: 60px; height: 40px; }
+  .dk-theme .main .icon-only, .dk-theme .side-foot .icon-only { width: 44px; height: 44px; }
+  .dk-theme input[type="checkbox"], .dk-theme input[type="radio"] { width: 22px; height: 22px; flex-shrink: 0; }
+  .dk-theme .check-label, .dk-theme .bulk-field-check { min-height: 40px; }
+  .dk-theme .sidebar .nav-link { min-height: 44px; }
+  .dk-theme select { max-width: 100%; text-overflow: ellipsis; }
+  .calc-card .field:has(select) { grid-column: 1 / -1; }
+  .filters { width: 100%; }
+  .filters input[type="date"] { flex: 1 1 7.5em; min-width: 0; }
+}
+
+/* ---- Phones: wide tables become cards ----
+   Add class "cards" to the table. Each row is a card six columns wide, and
+   each cell takes a third of it unless it has one of these classes:
+     c-main  top left            c-end   top right
+     c-wide  all but a button    c-x     that button, top right
+     c-half  half the card       c-full  a line of its own
+     c-last  goes at the bottom  c-right lined up on the right
+   data-label puts the column's name above the value.
+   The second condition is a phone turned sideways. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .dk-theme table.cards, .cards > thead, .cards > tbody, .cards > tfoot { display: block; min-width: 0; }
+  .cards > thead { display: none; }
+  .cards > * > tr {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 10px; align-items: start;
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+  }
+  .cards > :last-child > tr:last-child { border-bottom: none; }
+  .dk-theme .cards > * > tr > td {
+    grid-column: span 2; display: block; width: auto; min-width: 0; max-width: none; padding: 0; border: none;
+    text-align: left; white-space: normal; overflow-wrap: anywhere; background: none;
+  }
+  .cards tr.leave-open, .cards tr.exp-current { background: var(--panel-2); }
+  .month-table table.cards td.c-full { font-family: var(--font-sans); }
+  .dk-theme .cards > * > tr > td:empty { display: none; }
+  .dk-theme .cards > * > tr > td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 3px;
+    font: 500 11.5px/1.3 var(--font-sans); color: var(--ink-dim);
+  }
+  .dk-theme .cards > * > tr > td.c-half { grid-column: span 3; }
+  .dk-theme .cards > * > tr > td.c-full { grid-column: 1 / -1; }
+  .dk-theme .cards > * > tr > td.c-main { grid-column: span 4; order: -2; font-weight: 600; }
+  .dk-theme .cards > * > tr > td.c-end { grid-column: span 2; order: -1; text-align: right; font-weight: 600; }
+  .dk-theme .cards > * > tr > td.c-wide { grid-column: span 5; order: -2; }
+  .dk-theme .cards > * > tr > td.c-last { order: 1; }
+  .dk-theme .cards > * > tr > td.c-right { text-align: right; }
+  .dk-theme .cards > * > tr > td.actions-cell { grid-column: 1 / -1; order: 2; }
+  .dk-theme .cards > * > tr > td.c-x { grid-column: span 1; order: -1; text-align: right; }
+  .dk-theme .cards > * > tr > td.c-x { display: flex; justify-content: flex-end; }
+  .dk-theme .cards .c-x .btn { width: 44px; min-height: 44px; flex-shrink: 0; padding: 0; justify-content: center; }
+  .cards .row-actions { justify-content: flex-start; margin-left: -10px; }
+  .cards .field-input { width: 100%; min-width: 0; }
+  /* A message or an open form fills the whole card */
+  .cards > * > tr:has(> td:only-child) { display: block; padding: 0; }
+  .dk-theme .cards > * > tr > td.list-empty { padding: 16px; text-align: center; }
+  .cards .ref-link { white-space: normal; }
+  .log-table.leave-bank-table { min-width: 0; }
+  .log-table.leave-bank-table td, .log-table.leave-bank-table td.date-cell { white-space: normal; padding: 10px 8px; }
 }
