@@ -191,3 +191,69 @@ test("an account with no settings yet gets this device's settings", async () => 
   await phone.reopen().open();
   assert.equal(server.row.settings.taxCode, "1257L");
 });
+
+/* ---- Logging out ---- */
+const saved = (device) => [...device.storage.keys()].filter((k) => !/theme|client_id/.test(k));
+test("logging out sends what's waiting, then takes the data off this browser", async () => {
+  const { server, phone } = await twoDevices();
+  phone.edit((s) => s.entries.push(shift("c", "2026-01-03")));
+  await phone.logout();
+  assert.deepEqual(ids(server.row.entries), ["a", "b", "c"]);
+  assert.deepEqual([saved(phone), copy(phone.state.entries)], [[], []]);
+  await phone.login();
+  assert.deepEqual(ids(phone.state.entries), ["a", "b", "c"]);
+  phone.edit((s) => { s.entries = s.entries.filter((e) => e.id !== "a"); });
+  await phone.send();
+  assert.deepEqual(ids(server.row.entries), ["b", "c"]);
+});
+test("logging out with no signal keeps changes that couldn't be sent", async () => {
+  const { server, phone, laptop } = await twoDevices();
+  phone.online = false;
+  phone.edit((s) => s.entries.push(shift("c", "2026-01-03")));
+  await phone.logout();
+  assert.equal(phone.storage.has("dk_timesheet_auth_v1"), false);
+  assert.match(phone.toasts.at(-1), /kept in this browser/);
+  laptop.edit((s) => s.entries.push(shift("d", "2026-01-04")));
+  await laptop.send();
+  phone.online = true;
+  await phone.login();
+  assert.deepEqual(ids(server.row.entries), ["a", "b", "c", "d"]);
+  assert.equal(phone.pending(), false);
+});
+test("logged out with nothing waiting and no signal: cleared, and the account is untouched", async () => {
+  const { server, phone } = await twoDevices(), writes = server.writes;
+  phone.online = false;
+  await phone.logout();
+  assert.deepEqual(saved(phone), []);
+  phone.online = true;
+  await phone.login();
+  assert.equal(server.writes, writes);
+  assert.deepEqual(ids(phone.state.entries), ["a", "b"]);
+});
+test("signal lost straight after logging in: new work joins the account, settings aren't reset", async () => {
+  const { server, phone } = await twoDevices();
+  phone.setting("dailyHours", 10);
+  await phone.send();
+  await phone.logout();
+  phone.online = false;
+  await phone.login();
+  phone.edit((s) => s.entries.push(shift("c", "2026-01-03")));
+  await phone.reconnect();
+  assert.deepEqual(ids(server.row.entries), ["a", "b", "c"]);
+  assert.equal(server.row.settings.dailyHours, 10);
+  assert.equal(phone.state.settings.dailyHours, 10);
+});
+test("one site for both apps: the other app's data goes too, unless it has unsent changes", async () => {
+  const { phone, laptop } = await twoDevices();
+  for (const d of [phone, laptop]) d.storage.set("dk_jobs_data_v1", "{}");
+  laptop.storage.set("dk_jobs_unsynced_v1", "{}");
+  await phone.logout(); await laptop.logout();
+  assert.equal(phone.storage.has("dk_jobs_data_v1"), false);
+  assert.equal(laptop.storage.has("dk_jobs_data_v1"), true);
+});
+test("a login that ends by itself keeps the data", async () => {
+  const { phone } = await twoDevices();
+  phone.ctx.endSession();
+  assert.deepEqual(ids(phone.state.entries), ["a", "b"]);
+  assert.ok(phone.storage.has("dk_timesheet_entries_v1"));
+});

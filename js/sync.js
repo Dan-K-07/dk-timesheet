@@ -51,6 +51,9 @@ var rowSync = createRowSync({
     }
     return copyData(out);
   },
+  prepare: function (base, mine, theirs) {
+    if (!base) preferAccountSettings(mine.settings, theirs.settings, normalizeSettings({}));
+  },
   apply: function (content, info) {
     if (info.combined && (info.changed || info.conflicts.length)) {
       state.syncMessage = info.conflicts.length ? conflictMessage(info.conflicts) : "Changes from your other device have been added.";
@@ -310,6 +313,18 @@ function endSession() {
   state.user = null;
   state.syncStatus = "off";
   state.documents = [];
+  // Logged out here or in another tab: the saved copy has gone, so drop the one in memory.
+  var saved = null;
+  try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+  if (saved === null) {
+    rowSync.reset();
+    state.editingId = state.copyingId = null;
+    state.adding = false;
+    state.calcGross = 0;
+    clearSelection();
+    workByDateCache = null;
+    load();
+  }
   state.authMode = "login";
   state.authError = "";
   state.authInfo = "";
@@ -378,8 +393,19 @@ async function setNewPassword(password, confirmPassword) {
 }
 
 async function logout() {
+  if (state.user && hasUnsynced()) {
+    toast("Sending your last changes\u2026");
+    clearTimeout(syncPushTimer);
+    await giveUpAfter(8000, doSyncPush());
+  }
+  var kept = hasUnsynced();
   unsubscribeAll();
+  state.user = null; // anything still on its way is ignored
+  clearSavedData();
   // "local" signs out this device only, so other devices stay logged in.
   try { await getSupabase().auth.signOut({ scope: "local" }); } catch (e) {}
+  // With no signal Supabase can leave the login behind.
+  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
   endSession();
+  if (kept) toast("Logged out. Some changes couldn't be sent, so they're kept in this browser until you next log in.", 8000);
 }

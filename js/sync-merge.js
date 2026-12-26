@@ -72,6 +72,33 @@ function syncTime(v) {
   return Date.parse(/(Z|[+-]\d\d(:?\d\d)?)$/i.test(s) ? s : s.replace(" ", "T") + "Z") || 0;
 }
 
+/* A setting still at its default on a device with no synced copy (just logged
+   in, first fetch failed) isn't a choice: use the account's instead. */
+function preferAccountSettings(mine, theirs, defaults) {
+  Object.keys(defaults).forEach(function (k) { if (k in theirs && sameData(mine[k], defaults[k])) mine[k] = copyData(theirs[k]); });
+}
+
+/* ---------- Logging out ----------
+   Takes your data off this browser. Both apps share one login, and on the
+   combined site one store, so both are cleared. An app with changes the
+   account hasn't got yet is left alone: they're sent at the next login.
+   What stays: the light/dark choice, this device's id and whether Google
+   Calendar is connected. */
+var SAVED_DATA = [
+  { unsynced: "dk_timesheet_unsynced_v1", keys: ["dk_timesheet_entries_v1", "dk_timesheet_settings_v1", "dk_timesheet_expenses_v1", "dk_timesheet_last_rate_v1", "dk_timesheet_synced_copy_v1"] },
+  { unsynced: "dk_jobs_unsynced_v1", keys: ["dk_jobs_data_v1", "dk_jobs_synced_copy_v1"] }
+];
+function clearSavedData() {
+  SAVED_DATA.forEach(function (app) {
+    try { if (!localStorage.getItem(app.unsynced)) app.keys.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+  });
+  try { sessionStorage.removeItem("dk_jobs_gcal_token_v1"); } catch (e) {}
+}
+// Waits for the last changes to be sent, but not for ever.
+function giveUpAfter(ms, job) {
+  return Promise.race([job, new Promise(function (done) { setTimeout(done, ms); })]);
+}
+
 /* ---------- Talking to the account's row ----------
    o.client()        the Supabase client
    o.table, o.columns   which row, and which columns hold the data
@@ -187,8 +214,11 @@ function createRowSync(o) {
     });
   }
 
+  // Forget everything (used on logging out).
+  function reset() { base = null; baseUid = null; unanswered = []; }
+
   return {
-    push: push, pull: pull, dropStored: dropStored,
+    push: push, pull: pull, dropStored: dropStored, reset: reset,
     version: function (uid) { loadBase(uid); return base ? base.version : null; }
   };
 }

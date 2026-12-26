@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.11.0"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.12.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -391,6 +391,7 @@ var rowSync = createRowSync({
   read: function () { return { data: JSON.parse(state.savedJson) }; },
   clean: function (row) { return { data: copyData(normaliseData(copyData(row.data))) }; },
   prepare: function (base, mine, theirs) {
+    if (!base) preferAccountSettings(mine.data.settings, theirs.data.settings, normaliseData(emptyData()).settings);
     matchSubscriptionPayments(base && base.data, mine.data, theirs.data);
     // Both used up some numbers: carry on from the higher one.
     ["nextInvoiceNo", "nextQuoteNo", "nextCreditNo", "nextJobNo"].forEach(function (k) {
@@ -569,6 +570,11 @@ function endSession() {
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} realtimeChannel = null; }
   clearTimeout(syncPushTimer); clearTimeout(syncRetryTimer); syncPushTimer = syncRetryTimer = null;
   state.authed = false; state.user = null; state.syncStatus = "off"; state.authMode = "login";
+  // Logged out here or in another tab: the saved copy has gone, so drop the
+  // one in memory (unless that tab has unsaved edits on screen).
+  var saved = null;
+  try { saved = localStorage.getItem(DATA_KEY); } catch (e) {}
+  if (saved === null && !hasChanges()) { rowSync.reset(); loadLocal(); }
   render();
 }
 async function signIn(email, password) {
@@ -585,9 +591,20 @@ async function signIn(email, password) {
   startSession(res.data.user);
 }
 async function logout() {
+  if (state.user && hasUnsynced()) {
+    toast("Sending your last changes…");
+    clearTimeout(syncPushTimer);
+    await giveUpAfter(8000, doSyncPush());
+  }
+  var kept = hasUnsynced();
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} realtimeChannel = null; }
+  state.user = null; // anything still on its way is ignored
+  clearSavedData();
   try { await getSupabase().auth.signOut({ scope: "local" }); } catch (e) {}
+  // With no signal Supabase can leave the login behind.
+  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
   endSession();
+  if (kept) toast("Logged out. Some changes couldn't be sent, so they're kept in this browser until you next log in.", 8000);
 }
 
 /* ============ Receipts (Supabase storage) ============ */

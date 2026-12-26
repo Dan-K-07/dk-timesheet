@@ -397,7 +397,7 @@ function renderHome() {
   var diffPct = incLast > 0 ? Math.round((incNow - incLast) / incLast * 100) : null;
 
   var unpaid = liveInvoices().filter(function (i) { return invoiceOwed(i) > 0; });
-  var unpaidTotal = round2(unpaid.reduce(function (s, i) { return s + invoiceOwed(i) * docTotals(i).net / (docTotals(i).gross || 1); }, 0)), overdue = unpaid.filter(isOverdue);
+  var unpaidTotal = round2(unpaid.reduce(function (s, i) { return s + invoiceOwed(i); }, 0)), overdue = unpaid.filter(isOverdue);
 
   var rep = buildReport(y, "all");
   var pipeline = d.jobs.filter(function (j) { return ["Pencilled", "Confirmed"].indexOf(j.status) !== -1; })
@@ -432,7 +432,7 @@ function renderHome() {
   var unpaidHtml = unpaid.length ? unpaid.sort(function (a, b) { return (a.due || "") < (b.due || "") ? -1 : 1; }).map(function (i) {
     return '<div class="list-row link-row" tabindex="0" data-action="open-doc" data-id="' + attr(i.id) + '">' +
       '<div class="lr-main"><div class="lr-title">' + escapeHtml(i.number) + ' · ' + escapeHtml(i.client.name || "") + '</div><div class="lr-sub">Due ' + fmtDate(i.due) + '</div></div>' +
-      '<div class="lr-end"><div class="mono">' + money(docTotals(i).gross) + '</div>' + docStatusTag(i) + '</div></div>';
+      '<div class="lr-end"><div class="mono">' + money(invoiceOwed(i)) + '</div>' + docStatusTag(i) + '</div></div>';
   }).join("") : '<div class="list-empty">No unpaid invoices.</div>';
 
   return quick + stats +

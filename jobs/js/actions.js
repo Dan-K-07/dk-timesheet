@@ -504,9 +504,11 @@ document.addEventListener("pointerup", function () {
 /* ---------- Clicks ---------- */
 var ACTIONS = {
   "logout": function () {
-    var msg = "Log out? This also logs you out of DK Timesheet on this device.";
-    if (hasUnsynced()) msg += "\n\nSome changes haven't synced yet. They're kept here and sent next time you log in.";
-    if (confirm(msg)) logout();
+    guardLeave(function () {
+      var msg = "Log out? Your data is taken off this browser and comes back when you log in again.";
+      if (hasUnsynced()) msg += "\n\nSome changes haven't synced yet. They'll be sent first. If that doesn't work, they're kept in this browser and sent the next time you log in here.";
+      if (confirm(msg)) logout();
+    });
   },
   "theme": toggleTheme,
   "nav-open": function () { state.navOpen = true; render(); },

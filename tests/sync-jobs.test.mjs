@@ -146,3 +146,26 @@ test("first ever login seeds the account", async () => {
   await phone.open();
   assert.equal(server.row.data.settings.email, "test@example.com");
 });
+
+/* ---- Logging out ---- */
+test("logging out sends what's waiting, clears this browser, and logging in brings it back", async () => {
+  const { server, phone } = await twoDevices();
+  phone.edit((d) => { d.settings.businessName = "Made-up Sound"; d.jobs.push(job("c", "J0003")); });
+  await phone.logout();
+  assert.deepEqual([...phone.storage.keys()].filter((k) => !/theme|client_id/.test(k)), []);
+  assert.equal(phone.state.data.jobs.length, 0);
+  await phone.login();
+  assert.deepEqual(ids(phone.state.data.jobs), ["a", "b", "c"]);
+  assert.deepEqual(ids(server.row.data.jobs), ["a", "b", "c"]);
+});
+test("signal lost straight after logging in: the account's settings and jobs aren't reset", async () => {
+  const { server, phone } = await twoDevices();
+  phone.edit((d) => { d.settings.businessName = "Made-up Sound"; d.settings.paymentTerms = 14; });
+  await phone.logout();
+  phone.online = false;
+  await phone.login();
+  phone.edit((d) => d.jobs.push(job("c", "J0003")));
+  await phone.reconnect();
+  assert.deepEqual([server.row.data.settings.businessName, server.row.data.settings.paymentTerms], ["Made-up Sound", 14]);
+  assert.deepEqual(ids(server.row.data.jobs), ["a", "b", "c"]);
+});

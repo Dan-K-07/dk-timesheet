@@ -32,13 +32,19 @@ function parseLooseDate(v) {
   var s = String(v).trim();
   // Typed or CSV dates are UK order: 03/10/2025 is 3 October (a plain
   // new Date() would read it the US way, as 10 March).
-  var uk = s.match(/^(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/);
+  var uk = s.match(/^(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?$/);
   if (uk) {
     var dd = parseInt(uk[1], 10), mm = parseInt(uk[2], 10), yy = parseInt(uk[3], 10);
     if (uk[3].length === 2) yy += 2000;
     var t = new Date(yy, mm - 1, dd);
     if (t.getFullYear() !== yy || t.getMonth() !== mm - 1 || t.getDate() !== dd) return "";
     return yy + "-" + pad2(mm) + "-" + pad2(dd);
+  }
+  // 6-Jan-25, 6 January 2025
+  var named = s.match(/^(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})[\s\/.\-]+([A-Za-z]{3,9})[\s\/.,\-]+(\d{2}|\d{4})$/);
+  if (named) {
+    var mon = MONTH_NAMES.findIndex(function (n) { return n.slice(0, 3).toLowerCase() === named[2].slice(0, 3).toLowerCase(); });
+    if (mon !== -1) return parseLooseDate(named[1] + "/" + (mon + 1) + "/" + named[3]);
   }
   var iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return iso[1] + "-" + iso[2] + "-" + iso[3];
@@ -74,13 +80,14 @@ function withXLSX(run, onFail) {
     if (onFail) onFail();
   });
 }
-// SheetJS turns CSV times such as 00:30 into fractions of a day, which would
-// make a 30 minute break 0.02 hours. Times are kept as they were typed.
+// Left alone, SheetJS reads CSV dates the US way (06/01/2025 as 1 June) and
+// turns 00:30 into a fraction of a day. So only plain numbers and money are
+// converted; everything else stays as typed, for parseLooseDate and the rest.
 function readCsvWorkbook(text) {
   var wb = XLSX.read(text, { type: "string" }), typed = XLSX.read(text, { type: "string", raw: true });
   var ws = wb.Sheets[wb.SheetNames[0]], asTyped = typed.Sheets[typed.SheetNames[0]];
   Object.keys(asTyped).forEach(function (k) {
-    if (k[0] !== "!" && /^\s*\d{1,2}:\d/.test(asTyped[k].v)) ws[k] = asTyped[k];
+    if (k[0] !== "!" && !/^\s*[-£$]*\s*[\d,]*\.?\d+\s*$/.test(asTyped[k].v)) ws[k] = asTyped[k];
   });
   return wb;
 }
@@ -99,7 +106,7 @@ function downloadImportTemplate() {
     IMPORT_COLUMNS,
     ["06/01/2025", "08:00", "17:00", 0.5, 15, "Warehouse", "Normal day"],
     ["07/01/2025", "08:00", "19:00", 0.5, 15, "On Site", "Show build"],
-    ["08/01/2025", "", "", "", "", "Holiday", "Full day off - no times needed"],
+    ["08/01/2025", "08:00", "16:00", 0, 15, "Holiday", "Full day off, paid 8 hours"],
     ["09/01/2025", "09:00", "13:00", 0, 15, "Holiday", "Half day"],
     ["13/01/2025", "", "", "", "", "Sick", ""],
     ["14/01/2025", "", "", "", "", "Off", ""]
@@ -119,6 +126,7 @@ function downloadImportTemplate() {
     [],
     ["Good to know"],
     ["Hours, hours worked and pay are worked out by the app - you don't need those columns (they're ignored if there)."],
+    ["A Holiday with no times counts as a paid 8-hour day if it's before 2025: put the rate in too. From 2025, enter the times."],
     ["If a date is already logged with different details, you'll see both and choose for each day: Replace, Keep both (e.g. a split day) or Keep existing."],
     ["Rows that match what's already logged are skipped, so importing the same file twice won't make duplicates."],
     ["Only the sheet called \"All Data\" is imported (or the first sheet if there isn't one), so the Example sheet won't be."],
@@ -156,7 +164,7 @@ function importWorkbook(wb) {
   if (idx.date === -1) { toast("Couldn't find a Date column in that sheet."); return; }
 
   // Read every usable row first, so clashes can be shown before anything changes.
-  var fileRows = [], emptyStreak = 0;
+  var fileRows = [], badBreaks = [], emptyStreak = 0;
   for (var r = 1; r < rows.length; r++) {
     var row = rows[r];
     var iso = parseLooseDate(row ? row[idx.date] : "");
@@ -168,15 +176,18 @@ function importWorkbook(wb) {
       continue;
     }
     emptyStreak = 0;
-    fileRows.push(entryFromRow(iso, row, idx));
+    var read = entryFromRow(iso, row, idx);
+    if (breakTooLong(read.fields)) badBreaks.push(iso); // would give minus pay
+    else fileRows.push(read);
   }
+  if (!fileRows.length && badBreaks.length) { toast("Nothing imported: the break is longer than the shift on " + listDates(badBreaks) + ".", 8000); return; }
   if (!fileRows.length) { toast("No rows with a date found in " + sheetName + "."); return; }
 
   // Sort each row into: same as what's already logged (skipped), a new day,
   // or a clash with a day that's already logged differently.
   var existingOn = {};
   state.entries.forEach(function (e) { if (e.date) (existingOn[e.date] = existingOn[e.date] || []).push(e); });
-  var plan = { fresh: [], same: 0, clashDates: [], clashRows: {} };
+  var plan = { fresh: [], same: 0, clashDates: [], clashRows: {}, badBreaks: badBreaks };
   fileRows.forEach(function (f) {
     var have = existingOn[f.date];
     if (!have) { plan.fresh.push(f); return; }
@@ -194,7 +205,7 @@ function entryFromRow(iso, row, idx) {
   if (idx.start !== -1) f.start = parseLooseTime(row[idx.start]);
   if (idx.end !== -1) f.end = parseLooseTime(row[idx.end]);
   if (idx.brk !== -1) f.breakHrs = row[idx.brk] === "" ? "" : parseDuration(row[idx.brk], true); // "0.5", "00:30" or "30"
-  if (idx.rate !== -1) f.rate = row[idx.rate] === "" ? "" : parseFloat(row[idx.rate]);
+  if (idx.rate !== -1) f.rate = row[idx.rate] === "" ? "" : parseFloat(String(row[idx.rate]).replace(/[£,\s]/g, ""));
   if (idx.type !== -1) f.type = matchType(row[idx.type]);
   if (idx.notes !== -1) f.notes = String(row[idx.notes] || "").trim();
   if (idx.toil !== -1) f.toilHrs = row[idx.toil] === "" ? "" : (parseFloat(parseDuration(row[idx.toil])) ? parseDuration(row[idx.toil]) : "");
@@ -257,7 +268,8 @@ function applyImport(plan, choices, sheetName) {
   if (both) bits.push(plural(both, "day") + " with both kept");
   if (kept) bits.push(plural(kept, "day") + " kept as they were");
   if (plan.same) bits.push(plan.same + " already up to date");
-  toast("Imported from " + sheetName + ": " + (bits.join(", ") || "nothing new") + ".");
+  toast("Imported from " + sheetName + ": " + (bits.join(", ") || "nothing new") + "." +
+    (plan.badBreaks.length ? " Left out, as the break is longer than the shift: " + listDates(plan.badBreaks) + "." : ""), plan.badBreaks.length ? 10000 : 0);
   render();
 }
 
