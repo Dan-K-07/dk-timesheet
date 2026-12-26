@@ -88,12 +88,12 @@ function fmtHrsDays(hours, signed) {
   return sign + fmtHours(a) + " hrs" + (a ? " (" + (Math.abs(days * 100 - Math.round(days * 100)) < 0.001 ? String(round2(days)) : days.toFixed(2)) + " day" + (Math.abs(days - 1) < 0.005 ? "" : "s") + ")" : "");
 }
 
-// "20 of 20 days used · 19 taken, 1 still to come": the total first, then the
-// split, left out when nothing is still to come.
+// "20 of 20 days used · 19 taken, 1 upcoming": the total first, then the
+// split, left out when nothing is upcoming.
 function leaveUsedText(takenH, toComeH, allowH) {
   var num = function (h) { return fmtDays(h).split(" ")[0]; };
   return num(takenH + toComeH) + " of " + fmtDays(allowH).split(" (")[0] + " used" +
-    (toComeH ? " \u00B7 " + num(takenH) + " taken, " + num(toComeH) + " still to come" : "");
+    (toComeH ? " \u00B7 " + num(takenH) + " taken, " + num(toComeH) + " upcoming" : "");
 }
 
 /* ---- Allowance per year ---- */
@@ -201,7 +201,7 @@ function renderLeave() {
 
   var bankRows = L.bankDays.map(function (b) {
     var e = b.entry, status;
-    if (e && e.type === "Holiday") status = '<span class="tag tag-Holiday">' + (b.future ? "Off (still to come)" : "Off (holiday)") + '</span>';
+    if (e && e.type === "Holiday") status = '<span class="tag tag-Holiday">' + (b.future ? "Off (upcoming)" : "Off (holiday)") + '</span>';
     else if (e && (e.type === "Warehouse" || e.type === "On Site")) status = '<span class="tag ' + TYPE_CLASS[e.type] + '">Worked · ' + e.type + '</span>';
     else if (e && e.type) status = '<span class="tag ' + (TYPE_CLASS[e.type] || "tag-none") + '">' + escapeHtml(e.type) + '</span>';
     else status = '<span class="tag tag-none">' + (b.future ? "Upcoming" : "Not logged") + '</span>';
@@ -211,7 +211,7 @@ function renderLeave() {
   var logRows = L.rows.map(function (r) {
     var cls = { holiday: "tag-Holiday", bank: "tag-Holiday", "toil-in": "tag-TOIL", "toil-out": "tag-TOIL" }[r.kind];
     return '<tr class="' + (r.future ? "leave-future" : "") + '">' +
-      '<td class="mono date-cell">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">still to come</span>' : '') + '</td>' +
+      '<td class="mono date-cell">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">upcoming</span>' : '') + '</td>' +
       '<td class="leave-what"><span class="tag ' + cls + '">' + r.label + '</span>' + ((r.note || r.e.notes) ? '<div class="leave-note" title="' + escapeHtml(r.note || r.e.notes) + '">' + escapeHtml(r.note || r.e.notes) + '</div>' : '') + '</td>' +
       '<td class="num">' + r.amount + '</td>' +
       '<td class="num">' + daysCell(r.holLeft) + '</td>' +
@@ -229,7 +229,7 @@ function renderLeave() {
     '</tbody></table></div></div>' +
     '<div class="section-title">Bank holidays ' + year + ' <span class="section-sub">England &amp; Wales</span></div>' +
     '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-bank-table"><thead><tr><th>Date</th><th>Bank holiday</th><th>You</th></tr></thead><tbody>' + bankRows + '</tbody></table></div></div>' +
-    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Still to come = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
+    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Upcoming = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
 }
 
 function attachLeaveEvents() {
