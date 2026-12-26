@@ -70,9 +70,9 @@ function attachEvents() {
   });
   bindIf("cancelEntry", "click", function () { state.adding = false; state.editingId = null; render(); });
 
-  bindIf("sumFrom", "change", function (ev) { state.summaryPicked = true; state.summaryFrom = ev.target.value; render(); });
-  bindIf("sumTo", "change", function (ev) { state.summaryPicked = true; state.summaryTo = ev.target.value; render(); });
-  bindIf("sumClear", "click", function () { state.summaryPicked = false; render(); });
+  bindIf("sumFrom", "change", function (ev) { state.summaryPicked = "custom"; state.summaryFrom = ev.target.value; render(); });
+  bindIf("sumTo", "change", function (ev) { state.summaryPicked = "custom"; state.summaryTo = ev.target.value; render(); });
+  bindIf("sumClear", "click", function () { state.summaryPicked = ""; render(); });
   document.querySelectorAll("[data-preset]").forEach(function (btn) {
     btn.addEventListener("click", function () { applyPreset(btn.getAttribute("data-preset")); });
   });
@@ -472,22 +472,7 @@ function scrollToForm() {
   }, 30);
 }
 
-function isoDateFromParts(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
-function applyPreset(name) {
-  state.summaryPicked = true;
-  var today = new Date();
-  if (name === "all") {
-    state.summaryFrom = ""; state.summaryTo = "";
-  } else if (name === "year") {
-    state.summaryFrom = today.getFullYear() + "-01-01"; state.summaryTo = "";
-  } else if (name === "3m") {
-    var d3 = new Date(today.getFullYear(), today.getMonth() - 3, today.getDate());
-    state.summaryFrom = isoDateFromParts(d3); state.summaryTo = "";
-  } else if (name === "month") {
-    state.summaryFrom = today.getFullYear() + "-" + pad2(today.getMonth() + 1) + "-01"; state.summaryTo = "";
-  }
-  render();
-}
+function applyPreset(name) { state.summaryPicked = name; render(); }
 
 function toggleTheme() {
   var current = document.documentElement.getAttribute("data-theme");

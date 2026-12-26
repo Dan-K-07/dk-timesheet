@@ -203,6 +203,32 @@ test("the Excel export gives TOIL per year, or one total with carry-over on", ()
 
 /* ---- Summary and exports ---- */
 const today = new Date().getFullYear() + "-06-10";
+test("This year stops at 31 December and moves on at New Year", () => {
+  const app = timesheet([shift("2025-12-31", "09:00", "17:30"), shift("2026-01-01", "09:00", "17:30"), shift("2026-12-31", "09:00", "17:30"), shift("2027-01-01", "09:00", "17:30")]);
+  const show = (day) => { app.todayIso = () => day; app.updateSummaryRange(); const s = app.summaryStats(); return [app.state.summaryFrom, app.state.summaryTo, s.totalHours, s.avgHours]; };
+  assert.deepEqual(show("2026-12-26"), ["2026-01-01", "2026-12-31", 16, 8]);
+  app.state.summaryPicked = "year"; // the button was pressed, and the page stayed open into January
+  assert.deepEqual(show("2027-01-01"), ["2027-01-01", "2027-12-31", 8, 8]);
+});
+test("the Summary buttons cover whole years, quarters and months", () => {
+  const app = timesheet([]);
+  const on = (day, name) => { app.todayIso = () => day; const r = app.summaryRange(name); return r.from + " " + r.to; };
+  assert.equal(on("2026-12-26", "month"), "2026-12-01 2026-12-31");
+  assert.equal(on("2027-02-10", "month"), "2027-02-01 2027-02-28");
+  assert.equal(on("2028-02-10", "month"), "2028-02-01 2028-02-29"); // leap year
+  assert.equal(on("2026-12-26", "lastQuarter"), "2026-07-01 2026-09-30");
+  assert.equal(on("2027-01-01", "lastQuarter"), "2026-10-01 2026-12-31"); // the year before
+  assert.equal(on("2027-03-31", "lastQuarter"), "2026-10-01 2026-12-31");
+  assert.equal(on("2027-04-01", "lastQuarter"), "2027-01-01 2027-03-31");
+  assert.equal(on("2027-07-01", "lastQuarter"), "2027-04-01 2027-06-30");
+  assert.equal(on("2027-10-01", "lastQuarter"), "2027-07-01 2027-09-30");
+  assert.equal(on("2026-12-26", "quarter"), "2026-10-01 2026-12-31");
+  assert.equal(on("2027-01-01", "quarter"), "2027-01-01 2027-03-31");
+  assert.equal(on("2027-06-30", "quarter"), "2027-04-01 2027-06-30");
+  assert.equal(on("2027-08-15", "quarter"), "2027-07-01 2027-09-30");
+  assert.equal(on("2028-02-29", "year"), "2028-01-01 2028-12-31");
+  assert.equal(on("2028-02-29", "all"), " ");
+});
 const twoMonths = () => [shift("2026-05-06", "09:00", "17:30"), shift("2026-05-07", "09:00", "17:30"), shift("2026-06-10", "09:00", "17:30")];
 test("summary totals, averages and busiest month", () => {
   const s = timesheet(twoMonths()).summaryStats();
@@ -210,12 +236,12 @@ test("summary totals, averages and busiest month", () => {
 });
 test("Summary starts on this year; the Excel export still covers everything until a range is picked", () => {
   const app = timesheet([shift("2020-05-06", "09:00", "17:30"), shift(today, "09:00", "17:30")]);
-  app.useDefaultSummaryRange();
+  app.updateSummaryRange();
   assert.deepEqual([app.summaryStats().totalHours, app.exportStats().totalHours], [8, 16]);
   assert.equal(app.state.summaryFrom, today.slice(0, 4) + "-01-01");
-  app.state.summaryPicked = true; app.useDefaultSummaryRange();
+  app.state.summaryPicked = "custom"; app.updateSummaryRange();
   assert.equal(app.exportStats().totalHours, 8);
-  app.state.summaryFrom = ""; app.useDefaultSummaryRange();
+  app.state.summaryFrom = ""; app.updateSummaryRange();
   assert.equal(app.summaryStats().totalHours, 16);
 });
 test("the Excel export shows the busiest month's own pay", () => {
