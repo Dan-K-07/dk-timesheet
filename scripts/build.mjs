@@ -52,9 +52,11 @@ if (section === "timesheets") {
   // Jobs shares the base stylesheets with the timesheet; on its own site they live next to jobs.css.
   copy("css/styles.css", "css/styles.css");
   copy("css/theme.css", "css/theme.css");
+  // So does the syncing code.
+  copy("js/sync-merge.js", "js/sync-merge.js");
   const html = join(dist, "index.html");
   copy("fonts", "fonts");
-  writeFileSync(html, readFileSync(html, "utf8").replaceAll('href="../css/', 'href="css/').replaceAll('href="../fonts/', 'href="fonts/'));
+  writeFileSync(html, readFileSync(html, "utf8").replaceAll('href="../css/', 'href="css/').replaceAll('href="../fonts/', 'href="fonts/').replaceAll('src="../js/', 'src="js/'));
   // An old /jobs/... link that lands here goes to the jobs home page.
   mkdirSync(join(dist, "jobs"), { recursive: true });
   writeFileSync(join(dist, "jobs", "index.html"), redirectPage(jobsUrl + "/"));

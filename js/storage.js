@@ -15,8 +15,13 @@ function load() {
 }
 function save(skipPush) {
   workByDateCache = null;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entries)); } catch (e) {
-    toast("Couldn't save — your browser storage may be full or disabled.");
+  var json = JSON.stringify(state.entries);
+  try { localStorage.setItem(STORAGE_KEY, json); } catch (e) {
+    // Full? The synced copy is only a helper, so your entries get its space.
+    rowSync.dropStored();
+    try { localStorage.setItem(STORAGE_KEY, json); } catch (e2) {
+      toast("Couldn't save — your browser storage may be full or disabled.");
+    }
   }
   if (!skipPush) scheduleSyncPush();
 }

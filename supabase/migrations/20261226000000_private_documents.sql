@@ -7,7 +7,7 @@
 --
 -- BEFORE RUNNING
 --   1. Have a checked backup.
---   2. Timesheet v2.17.1 and Jobs v2.9.5 (or later) must be live, on the
+--   2. Timesheet v2.18.1 and Jobs v2.10.1 (or later) must be live, on the
 --      NUC sites and on Netlify. Older versions use the public links, so
 --      "View" would stop working in them.
 --   3. In the new version, upload a made-up test file and open it with

@@ -33,26 +33,74 @@ function hasStoredSession() {
 }
 function errMessage(e) { return e && e.message ? e.message : "unknown error"; }
 
-async function pushRow() {
-  var payload = { user_id: state.user.id, entries: state.entries, settings: settingsForSync(), updated_by: getClientId(), updated_at: new Date().toISOString() };
-  var res = await sbClient.from(SYNC_TABLE).upsert(payload, { onConflict: "user_id" });
-  if (res.error) throw res.error;
+/* The account's row is only ever sent or fetched through this, so changes
+   made on two devices are combined (see js/sync-merge.js). */
+var rowSync = createRowSync({
+  client: function () { return sbClient; },
+  table: SYNC_TABLE,
+  columns: ["entries", "settings"],
+  storageKey: SYNCED_COPY_KEY,
+  clientId: getClientId,
+  userId: function () { return state.user ? state.user.id : null; },
+  pending: unsyncedFor,
+  read: function () { return copyData({ entries: state.entries, settings: settingsForSync() }); },
+  clean: function (row) {
+    var out = { entries: Array.isArray(row.entries) ? row.entries : [], settings: settingsForSync() };
+    // An account with no settings yet takes this device's.
+    if (hasAccountSettings(row)) {
+      var s = normalizeSettings(row.settings);
+      Object.keys(DEFAULT_SETTINGS).forEach(function (k) { out.settings[k] = s[k]; });
+    }
+    return copyData(out);
+  },
+  apply: function (content, info) {
+    if (info.combined && (info.changed || info.conflicts.length)) {
+      state.syncMessage = info.conflicts.length ? conflictMessage(info.conflicts) : "Changes from your other device have been added.";
+    }
+    if (!info.changed) return;
+    var editing = state.editingId, was = copyData(entryById(editing));
+    state.entries = content.entries;
+    save(true);
+    applyAccountSettings(content.settings);
+    // Don't wipe a half-typed form, unless it's for the entry that just changed.
+    if (!openFormChanged() || (editing && !sameData(was, entryById(editing)))) render();
+  },
+  rebased: function (uid) { var d = unsyncedFor(uid); if (d) writeUnsynced(uid, d.at); }
+});
+function entryById(id) { return state.entries.filter(function (e) { return e.id === id; })[0] || null; }
+function hasAccountSettings(row) { return isPlainObject(row.settings) && Object.keys(row.settings).length > 0; }
+// Shown once the combined copy has reached the account.
+function showSyncMessage(otherwise) {
+  var msg = state.syncMessage || otherwise;
+  state.syncMessage = "";
+  if (msg) toast(msg, msg.length > 60 ? 8000 : 0);
+}
+function conflictMessage(conflicts) {
+  var names = [];
+  conflicts.forEach(function (path) {
+    var name = path[0] === "entries" && path[1] ? fmtDate(path[1].date) : "Settings";
+    if (names.indexOf(name) === -1) names.push(name);
+  });
+  return "Changed on both devices: " + names.slice(0, 3).join(", ") + (names.length > 3 ? " and " + (names.length - 3) + " more" : "") + ". The later change was kept \u2014 please check.";
 }
 
 /* ---- Changes not yet sent ----
    Edits are always saved on the device first. While the account hasn't
    received them (no signal, or the send failed) the device remembers that,
-   and its copy is sent - rather than replaced by the account's - when it
-   reconnects. The note is tied to the account so it can't leak into
-   another one. */
+   and they're combined with the account's copy when it reconnects. The note
+   is tied to the account so it can't leak into another one, and says which
+   version of the account's copy the changes were made to. */
 function storedUserId() {
   try { var s = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || "null"); return (s && s.user && s.user.id) || null; }
   catch (e) { return null; }
 }
 function markUnsynced() {
   var uid = state.user ? state.user.id : storedUserId();
-  if (!uid) return;
-  try { localStorage.setItem(UNSYNCED_KEY, JSON.stringify({ uid: uid, at: Date.now() })); } catch (e) {}
+  if (uid) writeUnsynced(uid, Date.now());
+}
+function writeUnsynced(uid, at) {
+  var base = rowSync.version(uid);
+  try { localStorage.setItem(UNSYNCED_KEY, JSON.stringify({ uid: uid, at: at, base: base })); } catch (e) {}
 }
 function unsyncedFor(uid) {
   try { var d = JSON.parse(localStorage.getItem(UNSYNCED_KEY) || "null"); return d && uid && d.uid === uid ? d : null; }
@@ -83,10 +131,11 @@ async function doSyncPush() {
   state.syncStatus = "syncing";
   updateSyncStatusUI();
   try {
-    await pushRow();
+    await rowSync.push();
     if (pending) clearUnsynced(pending.at);
     state.syncStatus = "synced";
     state.lastSynced = new Date();
+    showSyncMessage();
   } catch (e) {
     state.syncStatus = "error";
     // Venue wifi often drops without the browser noticing, so try again
@@ -99,20 +148,24 @@ function retryUnsyncedNow() {
   if (state.user && unsyncedFor(state.user.id) && !syncPushTimer) doSyncPush();
 }
 
-function handleRemoteChange(payload) {
+async function handleRemoteChange(payload) {
   var row = payload && payload.new;
-  if (!row) return;
+  if (!row || !state.user) return;
   if (row.updated_by === getClientId()) return; // our own write echoing back
-  // This device has changes the account hasn't got yet: they're about to be
-  // sent and will replace this, so keep them rather than lose them.
+  // This device has changes the account hasn't got yet: send them, which
+  // combines the two.
   if (unsyncedFor(state.user.id)) { retryUnsyncedNow(); return; }
-  state.entries = row.entries || [];
-  save(true);
-  applyAccountSettings(row.settings);
-  state.lastSynced = new Date();
-  state.syncStatus = "synced";
-  toast("Updated from another device.");
-  render();
+  try {
+    // Fetch the row rather than trust the message, which can arrive late.
+    var got = await rowSync.pull();
+    state.lastSynced = new Date();
+    state.syncStatus = "synced";
+    if (got && got.changed) toast("Updated from another device.");
+  } catch (e) {
+    if (!state.user) return;
+    state.syncStatus = "error";
+  }
+  updateSyncStatusUI();
 }
 function subscribeRealtime() {
   if (realtimeChannel) {
@@ -221,24 +274,19 @@ async function startSession(user) {
   state.syncStatus = "connecting";
   render();
   try {
-    var res = await sbClient.from(SYNC_TABLE).select("entries,settings,updated_at,updated_by").eq("user_id", user.id).maybeSingle();
-    if (res.error) throw res.error;
     var pending = unsyncedFor(user.id);
     if (pending) {
-      // Changes made on this device while offline: send them instead of
-      // replacing them with the account's copy.
-      await pushRow();
+      // Changes made on this device while offline: send them, combined with
+      // anything changed on the account since.
+      await rowSync.push();
       clearUnsynced(pending.at);
-      toast("Back online \u2014 changes made on this device have been synced.");
-    } else if (res.data) {
-      state.entries = res.data.entries || [];
-      save(true);
-      // The account's settings win. If it has none yet, this device's
-      // choices become the account's.
-      if (!applyAccountSettings(res.data.settings) && hasCustomSettings()) await pushRow();
+      showSyncMessage("Back online \u2014 changes made on this device have been synced.");
     } else {
-      // No timesheet saved for this account yet - seed it from this device.
-      await pushRow();
+      var got = await rowSync.pull();
+      // No timesheet saved for this account yet: seed it from this device.
+      // The account's settings win, but if it has none yet, this device's
+      // choices become the account's.
+      if (!got || (!hasAccountSettings(got.row) && hasCustomSettings())) await rowSync.push();
     }
     subscribeRealtime();
     subscribeDocRealtime();

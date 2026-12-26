@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# The dk-backup command on the NUC. See docs/backups.md.
+set -euo pipefail
+APP=/opt/dk-backup
+CONFIG=/etc/dk-backup
+BACKUPS=/var/backups/dk-timesheet
+
+usage() {
+  cat <<'T'
+dk-backup run            make a backup now and check it
+dk-backup run --keep     the same, but never remove it automatically
+dk-backup list           list the backups on this machine
+dk-backup status         when the last and next nightly backups are
+dk-backup check NAME     test an existing backup again
+dk-backup open NAME DIR  unlock a backup into a new folder, to get things out
+dk-backup alerts         set up the "backup failed or missing" alert
+T
+}
+
+[ "$(id -u)" = 0 ] || { echo "Run this as root (put sudo in front)."; exit 1; }
+
+# Build every time: it's instant when nothing changed, and Coolify's clean-up may have removed the image.
+tool() {
+  docker build -q -t dk-backup:local "$APP" >/dev/null
+  docker run --rm --network "${DK_BACKUP_NETWORK:-bridge}" --security-opt no-new-privileges \
+    -v "$CONFIG:/config:ro" -v "$BACKUPS:/backups" "${EXTRA[@]}" dk-backup:local "$@"
+}
+EXTRA=(-e TZ=UTC)
+
+ping_alert() {  # $1 is "" for success or "/fail". Sends no details.
+  [ -s "$CONFIG/alert-url" ] || return 0
+  curl -fsS -m 15 --retry 3 -o /dev/null "$(cat "$CONFIG/alert-url")$1" || echo "Note: couldn't reach the alert service."
+}
+
+case "${1:-}" in
+  run)
+    exec 9>/run/dk-backup.lock
+    flock -n 9 || { echo "A backup is already running."; exit 1; }
+    if tool "$@"; then ping_alert ""; else ping_alert "/fail"; exit 1; fi ;;
+  list)
+    ls -lh "$BACKUPS" | awk 'NR>1 {print $5 "\t" $9}' ;;
+  status)
+    systemctl list-timers dk-backup.timer --no-pager || true
+    journalctl -u dk-backup.service -n 25 --no-pager -o cat || true ;;
+  check)
+    [ $# = 2 ] || { usage; exit 1; }
+    tool check "$2" ;;
+  open)
+    [ $# = 3 ] || { usage; exit 1; }
+    [ ! -e "$3" ] || { echo "$3 already exists. Choose a new folder name."; exit 1; }
+    mkdir -m 700 -p "$3"
+    EXTRA+=(-v "$(realpath "$3"):/out")
+    tool open "$2" ;;
+  alerts)
+    read -rp "Paste the ping address (https://...): " url
+    [[ "$url" == https://* ]] || { echo "That doesn't start with https://"; exit 1; }
+    (umask 077; printf '%s' "${url%/}" > "$CONFIG/alert-url")
+    ping_alert "" && echo "Saved, and a test ping was sent." ;;
+  *) usage; exit 1 ;;
+esac
