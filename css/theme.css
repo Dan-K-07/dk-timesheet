@@ -318,7 +318,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 .mobile-bar .sync-dot.synced + .sync-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- All Data on a phone: each day is a card ---- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .bulk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .day-table, .day-table thead, .day-table tbody { display: block; min-width: 0; }
   .day-table .col-only, .day-table th:not(.check-cell) { display: none; }
@@ -347,6 +347,9 @@ input::-webkit-date-and-time-value { text-align: left; }
   .day-table .icon-btn { min-height: 40px; padding: 4px 10px; }
 }
 
+/* ---- Stop iPhones enlarging some of the text when turned sideways ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
 /* ---- Date boxes that sit on their own (Summary, All Data, Documents) ----
    An empty date box on an iPhone has no width of its own, so give it one. */
 .filters input[type="date"] { min-width: 9.5em; }
@@ -367,7 +370,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 }
 
 /* ---- Phones: bigger things to tap, and nothing cut short ---- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .dk-theme .btn { min-height: 44px; }
   .dk-theme .btn-sm { min-height: 40px; }
   .dk-theme .btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
@@ -394,8 +397,9 @@ input::-webkit-date-and-time-value { text-align: left; }
      c-wide  all but a button    c-x     that button, top right
      c-half  half the card       c-full  a line of its own
      c-last  goes at the bottom  c-right lined up on the right
-   data-label puts the column's name above the value. */
-@media (max-width: 767px) {
+   data-label puts the column's name above the value.
+   The second condition is a phone turned sideways. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .dk-theme table.cards, .cards > thead, .cards > tbody, .cards > tfoot { display: block; min-width: 0; }
   .cards > thead { display: none; }
   .cards > * > tr {
@@ -423,7 +427,8 @@ input::-webkit-date-and-time-value { text-align: left; }
   .dk-theme .cards > * > tr > td.c-right { text-align: right; }
   .dk-theme .cards > * > tr > td.actions-cell { grid-column: 1 / -1; order: 2; }
   .dk-theme .cards > * > tr > td.c-x { grid-column: span 1; order: -1; text-align: right; }
-  .dk-theme .cards .c-x .btn { padding: 4px 8px; }
+  .dk-theme .cards > * > tr > td.c-x { display: flex; justify-content: flex-end; }
+  .dk-theme .cards .c-x .btn { width: 44px; min-height: 44px; flex-shrink: 0; padding: 0; justify-content: center; }
   .cards .row-actions { justify-content: flex-start; margin-left: -10px; }
   .cards .field-input { width: 100%; min-width: 0; }
   /* A message or an open form fills the whole card */

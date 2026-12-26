@@ -620,7 +620,9 @@ tr.link-row:focus-visible td, tr.fy-row:focus-visible td { background: var(--pan
 }
 
 /* ---------- Phones: the parts of the card tables only Jobs has ---------- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  /* Turned sideways there isn't room for the side column as well */
+  .job-layout { grid-template-columns: minmax(0, 1fr); }
   .cards .c-total { padding-top: 26px !important; }
   .cards .cell-date { width: 100%; padding: 6px 0; }
   .cards .btn-row.nowrap { flex-wrap: wrap; }
