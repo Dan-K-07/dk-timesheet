@@ -1,0 +1,105 @@
+// Locks in how DK Jobs works out job totals, invoices, mileage and profit
+// today. If one of these fails, a figure on an invoice or tax report has
+// changed: ask before changing the expected number.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadApp, plain } from "./calc-helpers.mjs";
+
+function jobs(fill, today) {
+  const app = loadApp("jobs", today), d = app.state.data;
+  d.clients.push({ id: "c1", name: "Made-up Events", contacts: [] });
+  if (fill) fill(d, d.settings);
+  return app;
+}
+const item = (qty, price, more) => Object.assign({ id: "i" + qty + "x" + price, desc: "Sound", qty, price }, more);
+const job = (id, more) => Object.assign({ id, ref: "J0001", title: "Job " + id, clientId: "c1", status: "Confirmed", dates: [{ id: "d" + id, start: "2026-06-10", end: "2026-06-11" }], items: [] }, more);
+const invoice = (id, more) => Object.assign({ id, number: "INV-" + id, kind: "invoice", status: "sent", clientId: "c1", client: { name: "Made-up Events" }, date: "2026-06-11", due: "2026-07-11", vatRate: 0, items: [item(1, 100)] }, more);
+const trip = (id, date, miles, more) => Object.assign({ id, date, miles, trip: "oneway", trips: 1 }, more);
+const cost = (id, amount, more) => Object.assign({ id, date: "2026-06-10", merchant: "Shop", category: "Materials", amount, vat: 0 }, more);
+
+/* ---- Job totals and invoices ---- */
+test("a job adds up its lines, each rounded to the penny", () => {
+  const app = jobs();
+  assert.equal(app.jobNet(job("a", { items: [item(2, 250), item(1.5, 33.33), item(3, 0.335)] })), 551.01);
+  assert.equal(app.jobNet(job("a", { items: [item("", 50), item(1, "")] })), 0);
+  assert.equal(app.jobNet(job("a", { items: [item(1, 100), item(1, -25)] })), 75);
+});
+test("VAT goes on the invoice total, not line by line", () => {
+  const app = jobs();
+  assert.deepEqual(plain(app.docTotals(invoice("1", { vatRate: 20, items: [item(1, 10.01), item(1, 10.02)] }))), { net: 20.03, vat: 4.01, gross: 24.04 });
+  assert.deepEqual(plain(app.docTotals(invoice("1"))), { net: 100, vat: 0, gross: 100 });
+});
+test("still to invoice: lines, billable expenses and billable mileage not on an invoice", () => {
+  const app = jobs((d) => {
+    d.jobs.push(job("a", { items: [item(1, 300), item(1, 200, { invoiceId: "x" })] }));
+    d.expenses.push(cost("e1", 60, { jobId: "a", billable: true }), cost("e2", 15, { jobId: "a" }));
+    d.mileage.push(trip("m1", "2026-06-10", 20, { jobId: "a", billable: true, trip: "return", billRate: 0.45 }));
+  });
+  assert.equal(app.jobUninvoiced(app.state.data.jobs[0]).total, 378);
+});
+test("invoicing a job takes everything outstanding once, dated from the job's last day", () => {
+  const app = jobs((d, s) => {
+    Object.assign(s, { vatRegistered: true, paymentTerms: 14 });
+    d.jobs.push(job("a", { items: [item(1, 300)] }));
+    d.expenses.push(cost("e1", 60, { jobId: "a", billable: true, vat: 10 }));
+  });
+  app.goNow = () => {};
+  app.createDocFromJob("a", "invoice");
+  const d = app.state.data, i = d.invoices[0];
+  assert.deepEqual([i.date, i.due, i.vatRate], ["2026-06-11", "2026-06-25", 20]);
+  assert.deepEqual(plain(app.docTotals(i)), { net: 350, vat: 70, gross: 420 }); // the expense goes on without its VAT
+  assert.equal(app.jobUninvoiced(d.jobs[0]).total, 0);
+});
+test("credit notes reduce what's owed and what can still be credited", () => {
+  const app = jobs((d) => d.invoices.push(invoice("1"), { id: "k", number: "CN-1", kind: "credit", status: "issued", settle: "balance", invoiceId: "1", clientId: "c1", client: {}, date: "2026-06-20", items: [item(1, 30)] }));
+  const i = app.state.data.invoices[0];
+  assert.deepEqual([app.invoiceOwed(i), app.creditableLeft(i), app.isOverdue(i)], [70, 70, true]);
+  assert.equal(app.clientStatement("c1", "", "").closing, 70);
+});
+
+/* ---- Tax years and mileage ---- */
+test("the tax year starts on 6 April", () => {
+  const app = jobs();
+  assert.deepEqual(["2026-04-05", "2026-04-06", "2027-04-05"].map(app.taxYearOf), [2025, 2026, 2026]);
+});
+test("miles: a return doubles it, times the number of trips", () => {
+  const app = jobs();
+  assert.equal(app.tripMiles(trip("m", "2026-06-10", 12.5, { trip: "return", trips: 3 })), 75);
+});
+test("mileage: 55p for the first 10,000 miles from 2026/27, then 25p; 45p before", () => {
+  const app = jobs((d) => d.mileage.push(trip("late", "2026-09-01", 200), trip("early", "2026-05-01", 9900), trip("last", "2026-04-05", 100)));
+  const y = app.mileageForYear(2026);
+  assert.deepEqual(plain(y.rows.map((r) => [r.trip.id, r.value])), [["early", 5445], ["late", 80]]);
+  assert.equal(y.value, 5525);
+  assert.equal(app.mileageForYear(2025).value, 45);
+});
+
+/* ---- Profit ---- */
+const yearOfWork = (d) => {
+  d.invoices.push(invoice("paid", { status: "paid", paidDate: "2026-07-01", items: [item(1, 1000)] }), invoice("owed", { items: [item(1, 500)] }), invoice("draft", { status: "draft", items: [item(1, 9)] }));
+  d.expenses.push(cost("e1", 120), cost("kit", 800, { category: "Equipment" }));
+  d.mileage.push(trip("m", "2026-06-10", 100));
+};
+test("profit counts income when it's paid; equipment is kept separate", () => {
+  const r = jobs(yearOfWork).buildReport(2026, "all");
+  assert.deepEqual([r.turnover, r.allowable, r.profit, r.mileValue, r.categories.capital], [1000, 175, 825, 55, 800]);
+});
+test("switched to invoice date, sent invoices count too, and so do drafts (as it is now)", () => {
+  const r = jobs((d, s) => { yearOfWork(d); s.accountingBasis = "accruals"; }).buildReport(2026, "all");
+  assert.equal(r.turnover, 1509);
+});
+test("quarters add up to the year", () => {
+  const app = jobs(yearOfWork);
+  const q = ["q1", "q2", "q3", "q4"].map((k) => app.buildReport(2026, k));
+  assert.deepEqual(q.map((r) => r.turnover), [1000, 0, 0, 0]);
+  assert.equal(q.reduce((s, r) => s + r.profit, 0), app.buildReport(2026, "all").profit);
+});
+test("VAT registered: expenses count without the VAT", () => {
+  const app = jobs((d, s) => { s.vatRegistered = true; d.expenses.push(cost("e", 120, { vat: 20 })); });
+  const r = app.buildReport(2026, "all");
+  assert.deepEqual([r.allowable, r.vatReclaim], [100, 20]);
+});
+test("a subscription started on the 31st is logged on each month's last day", () => {
+  const app = jobs();
+  assert.deepEqual(plain(app.subNextDates({ start: "2026-01-31", frequency: "monthly" }, "2026-04-30")), ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
+});

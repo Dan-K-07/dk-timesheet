@@ -1,0 +1,201 @@
+// Locks in how DK Timesheet works out hours, overtime, pay, TOIL, holiday and
+// take-home pay today. If one of these fails, a figure Dan relies on has
+// changed: ask before changing the expected number. Tests marked "as it is
+// now" record results that may not be what's wanted.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { timesheet, shift, plain, pence } from "./calc-helpers.mjs";
+
+/* [hours, hours worked, pay, overtime] for one entry. */
+const figures = (app, e) => [app.computeHours(e), app.computeHoursWorked(e), app.computePay(e), app.computeOvertime(e)];
+const one = (e, settings) => figures(timesheet([e], settings), e);
+
+/* ---- Hours, breaks and pay ---- */
+test("a normal weekday: break comes off, pay is hours worked x rate", () => {
+  assert.deepEqual(one(shift("2026-06-10", "09:00", "17:30")), [8.5, 8, 120, 0]);
+});
+test("overtime is paid at the normal hourly rate", () => {
+  assert.deepEqual(one(shift("2026-06-10", "08:00", "19:00")), [11, 10.5, 157.5, 2.5]);
+});
+test("a blank break is no break, and none is added to a long shift", () => {
+  assert.deepEqual(one(shift("2026-06-10", "06:00", "22:00", { breakHrs: "" })), [16, 16, 240, 8]);
+});
+test("no times or no rate means no pay, not zero", () => {
+  assert.deepEqual(one(shift("2026-06-10", "", "")), [null, null, null, 0]);
+  assert.equal(one(shift("2026-06-10", "09:00", "17:30", { rate: "" }))[2], null);
+});
+test("as it is now: same start and finish is 0 hours, not 24", () => {
+  assert.deepEqual(one(shift("2026-06-10", "09:00", "09:00", { breakHrs: "" })), [0, 0, 0, 0]);
+});
+test("as it is now: a break longer than the shift gives minus hours and minus pay", () => {
+  assert.deepEqual(one(shift("2026-06-10", "09:00", "10:00", { breakHrs: "2" })), [1, -1, -15, 0]);
+});
+test("typing a break: hh:mm, decimal hours, or minutes when over 12", () => {
+  const { parseDuration } = timesheet([]);
+  assert.deepEqual(["00:30", "1:15", "0.5", "30", "12", "13", "", "abc"].map((v) => parseDuration(v, true)),
+    ["0.5", "1.25", "0.5", "0.5", "12", "0.2167", "", ""]);
+});
+
+/* ---- Overnight and clock changes ---- */
+test("an overnight shift belongs to the day it starts", () => {
+  assert.deepEqual(one(shift("2026-06-10", "20:00", "06:00")), [10, 9.5, 142.5, 1.5]);
+  // Friday night into Saturday: only the hours past 8 are overtime.
+  assert.deepEqual(one(shift("2026-06-12", "18:00", "04:00")), [10, 9.5, 142.5, 1.5]);
+  // Sunday night into Monday: all overtime.
+  assert.deepEqual(one(shift("2026-06-14", "22:00", "06:00")), [8, 7.5, 112.5, 7.5]);
+});
+test("as it is now: clock-change nights are counted by the times typed in", () => {
+  // Really 7 hours: clocks go forward at 01:00 on 29 March 2026.
+  assert.equal(one(shift("2026-03-28", "22:00", "06:00", { breakHrs: "" }))[0], 8);
+  assert.equal(one(shift("2026-03-29", "00:00", "08:00", { breakHrs: "" }))[0], 8);
+  // Really 9 hours: clocks go back at 02:00 on 25 October 2026.
+  assert.equal(one(shift("2026-10-24", "22:00", "06:00", { breakHrs: "" }))[0], 8);
+  assert.equal(one(shift("2026-10-25", "00:00", "08:00", { breakHrs: "" }))[0], 8);
+});
+test("dates next to a clock change don't slip a day", () => {
+  const app = timesheet([]);
+  assert.equal(app.dayBefore("2026-03-30"), "2026-03-29");
+  assert.equal(app.dayBefore("2026-10-26"), "2026-10-25");
+  assert.equal(app.addDaysIso("2026-03-28", 2), "2026-03-30");
+  assert.equal(app.allOvertimeDay("2026-03-29"), "Sunday");
+  assert.equal(app.allOvertimeDay("2026-10-26"), "");
+});
+test("a long shift past midnight, logged in two parts: the second is all overtime", () => {
+  const mon = shift("2026-06-08", "15:00", "00:00", { breakHrs: "" }), tue = shift("2026-06-09", "00:00", "10:00", { breakHrs: "" });
+  const app = timesheet([mon, tue]);
+  assert.deepEqual([app.computeOvertime(mon), app.computeOvertime(tue)], [1, 10]);
+  assert.equal(app.overtimeReason(tue), "Carries on from the day before");
+  tue.cont = "no"; app.workByDateCache = null;
+  assert.equal(app.computeOvertime(tue), 2);
+  // Ticked by hand when the first part isn't there to spot.
+  const alone = shift("2026-06-16", "00:00", "10:00", { breakHrs: "", cont: "yes" });
+  assert.equal(one(alone)[3], 10);
+});
+test("the second part of a long shift doesn't use up the day's normal hours", () => {
+  const mon = shift("2026-06-08", "16:00", "23:59", { breakHrs: "" }), early = shift("2026-06-09", "00:00", "02:00", { breakHrs: "" }), late = shift("2026-06-09", "12:00", "21:00", { breakHrs: "" });
+  const app = timesheet([mon, early, late]);
+  assert.deepEqual([app.computeOvertime(early), app.computeOvertime(late)], [2, 1]);
+});
+
+/* ---- Weekends, bank holidays, split days ---- */
+test("every hour on a weekend or bank holiday is overtime, at the same rate", () => {
+  assert.deepEqual(one(shift("2026-06-13", "09:00", "13:30")), [4.5, 4, 60, 4]);
+  assert.deepEqual(one(shift("2026-06-14", "09:00", "13:30")), [4.5, 4, 60, 4]);
+  assert.deepEqual(one(shift("2026-05-25", "09:00", "17:30")), [8.5, 8, 120, 8]);
+});
+test("bank holidays for England and Wales", () => {
+  const app = timesheet([]);
+  const on = (y) => plain(app.ukBankHolidays(y)).map((b) => b.date);
+  assert.deepEqual(on(2025), ["2025-01-01", "2025-04-18", "2025-04-21", "2025-05-05", "2025-05-26", "2025-08-25", "2025-12-25", "2025-12-26"]);
+  assert.deepEqual(on(2026), ["2026-01-01", "2026-04-03", "2026-04-06", "2026-05-04", "2026-05-25", "2026-08-31", "2026-12-25", "2026-12-28"]);
+  assert.deepEqual(on(2027), ["2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28"]);
+});
+test("a split day is added up, and the overtime goes on the last shift", () => {
+  const am = shift("2026-06-10", "07:00", "12:00", { breakHrs: "" }), pm = shift("2026-06-10", "17:00", "22:00", { breakHrs: "" });
+  const app = timesheet([pm, am]);
+  assert.deepEqual([app.computeOvertime(am), app.computeOvertime(pm)], [0, 2]);
+});
+test("counted per entry instead, each shift has its own 8 hours", () => {
+  const am = shift("2026-06-10", "07:00", "12:00", { breakHrs: "" }), pm = shift("2026-06-10", "13:00", "22:00", { breakHrs: "" });
+  const app = timesheet([am, pm], { overtimeMode: "entry" });
+  assert.deepEqual([app.computeOvertime(am), app.computeOvertime(pm)], [0, 1]);
+});
+test("the normal day comes from Settings, and 0 turns overtime off", () => {
+  const e = () => shift("2026-06-10", "09:00", "19:30");
+  assert.equal(one(e(), { dailyHours: 7.5 })[3], 2.5);
+  assert.equal(one(e(), { dailyHours: 0 })[3], 0);
+});
+test("holiday, sick and off days are paid by their hours, with no overtime", () => {
+  for (const type of ["Holiday", "TOIL", "Sick", "Off"]) assert.deepEqual(one(shift("2026-06-13", "09:00", "19:30", { type })), [10.5, 10, 150, 0], type);
+});
+
+/* ---- TOIL and holiday ---- */
+test("banked TOIL isn't paid when worked, and is paid when taken", () => {
+  const work = shift("2026-06-10", "08:00", "19:00", { toilHrs: "2" }), off = shift("2026-06-11", "09:00", "11:00", { type: "TOIL", breakHrs: "" });
+  const app = timesheet([work, off]);
+  assert.deepEqual([app.computePay(work), app.computePay(off)], [127.5, 30]);
+  assert.deepEqual(plain(app.toilTotals()), { earned: 2, used: 2, balance: 0 });
+});
+test("a TOIL day with no times uses a normal day, but shows no pay", () => {
+  const off = shift("2026-06-11", "", "", { type: "TOIL", breakHrs: "" }), app = timesheet([off]);
+  assert.equal(app.toilUsed(off), 8);
+  assert.equal(app.computePay(off), null);
+});
+test("as it is now: TOIL banked earlier isn't trimmed if the day's overtime shrinks", () => {
+  // Was 08:00-19:00 with 2.5 hours banked, then the finish was bulk-edited to 16:30.
+  const e = shift("2026-06-10", "08:00", "16:30", { toilHrs: "2.5" });
+  assert.deepEqual(one(e), [8.5, 8, 82.5, 0]);
+});
+test("holiday comes off the year's days, bank holidays come off their own", () => {
+  const off = (date, more) => shift(date, "", "", Object.assign({ type: "Holiday", breakHrs: "" }, more));
+  const app = timesheet([off("2026-05-25"), off("2026-06-10"), off("2026-12-30"), off("2026-06-11", { start: "09:00", end: "13:00" }),
+    shift("2025-06-10", "08:00", "19:00", { toilHrs: "2.5" })], { leaveYears: { 2026: { days: 20, bank: 8, carry: 1 } } });
+  const y = app.leaveYear(2026);
+  assert.equal(y.holLeftH / 8, 18.5);
+  assert.deepEqual([y.hol.taken / 8, y.hol.booked / 8, y.bankLeft], [1.5, 1, 7]);
+  assert.equal(y.toilBalance, 2.5); // carries on from the year before
+});
+
+/* ---- Summary and exports ---- */
+const twoMonths = () => [shift("2026-05-06", "09:00", "17:30"), shift("2026-05-07", "09:00", "17:30"), shift("2026-06-10", "09:00", "17:30")];
+test("summary totals, averages and busiest month", () => {
+  const s = timesheet(twoMonths()).summaryStats();
+  assert.deepEqual([s.totalHours, s.totalPay, s.avgHours, s.avgPay, s.busiestKey, s.busiestPay], [24, 360, 12, 180, "2026-05", 240]);
+});
+test("as it is now: the Excel export shows the whole period's pay beside Busiest Month", () => {
+  const app = timesheet(twoMonths()), sheets = {};
+  app.XLSX = { utils: { book_new: () => ({}), aoa_to_sheet: (r) => r, book_append_sheet: (wb, s, name) => { sheets[name] = s; } }, write: () => "" };
+  app.offerDownload = () => {};
+  app.exportXLSX();
+  assert.deepEqual(plain(sheets.Summary[3]), [24, 360, 12, 180, "May 2026 (£360.00)"]); // May was £240
+  assert.deepEqual(plain(sheets.All_Data[1]), ["2026-06-10", "09:00", "17:30", 8.5, 0.5, 8, 15, 120, "June 2026", "Warehouse", "", "", ""]);
+});
+
+/* ---- Take-home pay ---- */
+const takeHome = (app, gross, more) => {
+  const r = app.computeTakeHome(Object.assign({ gross, region: "ew", pensionPct: 0, pensionMethod: "none", loanPlan: "", taxCode: "" }, more));
+  return [r.incomeTax, r.ni, r.loan, r.pension, r.net].map(pence);
+};
+test("annual take-home: tax, NI, student loan, pension, take-home", () => {
+  const app = timesheet([]);
+  assert.deepEqual(takeHome(app, 12570), [0, 0, 0, 0, 12570]);
+  assert.deepEqual(takeHome(app, 30000), [3486, 1394.4, 0, 0, 25119.6]);
+  assert.deepEqual(takeHome(app, 60000), [11432, 3210.6, 0, 0, 45357.4]);
+  assert.deepEqual(takeHome(app, 110000), [33432, 4210.6, 0, 0, 72357.4]); // allowance tapering
+  assert.deepEqual(takeHome(app, 150000), [53703, 5010.6, 0, 0, 91286.4]);
+  assert.deepEqual(takeHome(app, 30000, { loanPlan: "plan1" }), [3486, 1394.4, 279, 0, 24840.6]);
+  assert.deepEqual(takeHome(app, 30000, { pensionPct: 5, pensionMethod: "sacrifice" }), [3186, 1274.4, 0, 1500, 24039.6]);
+  assert.deepEqual(takeHome(app, 30000, { pensionPct: 5, pensionMethod: "netpay" }), [3186, 1394.4, 0, 1500, 23919.6]);
+  assert.deepEqual(takeHome(app, 30000, { region: "scotland" })[0], 3451.07);
+});
+test("tax codes", () => {
+  const app = timesheet([]);
+  const tax = (taxCode) => takeHome(app, 30000, { taxCode })[0];
+  assert.deepEqual(["1257L", "BR", "D0", "0T", "NT", "K100", "S1257L", "C1257L"].map(tax), [3484.2, 6000, 12000, 6000, 0, 6201.8, 3449.18, 3484.2]);
+  assert.equal(app.parseTaxCode("hello").valid, false);
+});
+const monthly = (entries, more) => plain(timesheet(entries).monthlyPayeBreakdown(Object.assign({ region: "ew", pensionPct: 0, pensionMethod: "none", loanPlan: "", taxCode: "" }, more)))
+  .map((r) => [r.key, r.taxYear, pence(r.gross), pence(r.incomeTax), pence(r.ni), pence(r.net)]);
+test("month by month: tax builds up over the year, so a quiet month gives some back", () => {
+  const big = { rate: "300" }; // 8 hours = £2,400
+  assert.deepEqual(monthly([shift("2026-04-08", "09:00", "17:30", big), shift("2026-05-06", "09:00", "10:30", { breakHrs: "0.5", rate: "100" })]), [
+    ["2026-04", "2026/27", 2400, 270.5, 108.2, 2021.3],
+    ["2026-05", "2026/27", 100, -189.5, 0, 289.5]
+  ]);
+});
+test("as it is now: earlier tax years use the 2026/27 rates, and all of April is in the new year", () => {
+  const e = (d) => shift(d, "09:00", "17:30", { rate: "300" });
+  const [a, b] = [monthly([e("2023-04-05")])[0], monthly([e("2026-04-05")])[0]];
+  assert.equal(a[1], "2023/24");
+  assert.equal(b[1], "2026/27");
+  assert.deepEqual(a.slice(2), b.slice(2)); // NI was really 12% in April 2023
+});
+
+/* ---- Regular expenses (year view) ---- */
+test("bills fall on their day, or the month's last day, and stop while paused", () => {
+  const app = timesheet([]);
+  const bill = (more) => app.normalizeExpense(Object.assign({ id: "b", name: "Bill", amount: 10, frequency: "monthly", start_date: "2026-01-31" }, more));
+  assert.deepEqual(plain(app.paidOccurrences(bill(), "2026-01-01", "2026-04-30")), ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
+  assert.deepEqual(plain(app.paidOccurrences(bill({ paused_periods: [{ from: "2026-02-10", to: "2026-03-10" }] }), "2026-01-01", "2026-04-30")), ["2026-01-31", "2026-03-31", "2026-04-30"]);
+  assert.equal(app.paidOccurrences(bill({ frequency: "weekly", start_date: "2026-03-01" }), "2026-03-01", "2026-04-05").length, 6);
+});
