@@ -16,7 +16,7 @@ for c in docker curl flock systemctl; do command -v "$c" >/dev/null || stop "$c 
 
 mkdir -p "$APP"
 install -d -m 700 "$CONFIG" "$BACKUPS"
-for f in Dockerfile backup.py dk-backup; do
+for f in Dockerfile backup.py drive.py common.py dk-backup; do
   curl -fsSL "$SOURCE/$f" -o "$APP/$f.new" || stop "couldn't download $f."
   mv "$APP/$f.new" "$APP/$f"
 done
@@ -69,8 +69,11 @@ else
 fi
 
 echo
-echo "Making the first backup. This can take a few minutes..."
-/usr/local/bin/dk-backup run --keep || stop "the backup didn't finish, so the nightly one is not turned on.
+# The very first backup is kept for good.
+first=(--keep)
+compgen -G "$BACKUPS/dk-*.tar.gpg" >/dev/null && first=()
+echo "Making a backup now. This can take a few minutes..."
+/usr/local/bin/dk-backup run "${first[@]}" || stop "the backup didn't finish properly. If the nightly one was already on, it stays on.
 Copy the message above into the project thread. It contains no passwords.
 To enter the settings again, run the same command with --new-settings on the end."
 
@@ -98,6 +101,6 @@ Persistent=true
 WantedBy=timers.target
 T
 systemctl daemon-reload
-systemctl enable --now dk-backup.timer >/dev/null 2>&1 || stop "the first backup is fine, but the nightly timer wouldn't start."
+systemctl enable --now dk-backup.timer >/dev/null 2>&1 || stop "the backup is fine, but the nightly timer wouldn't start."
 echo
 echo "NIGHTLY BACKUP IS ON (02:30 every night). Backups are in $BACKUPS"

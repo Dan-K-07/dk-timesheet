@@ -5,7 +5,7 @@ Every night at 02:30 the NUC copies the whole Supabase project, checks the copy,
 **Covered:** all tables, logins (with their scrambled passwords), access rules, and every uploaded file (`documents` and `receipts`).
 **Not covered:** Supabase dashboard settings (sign-ups off, redirect URLs, API keys). Redirect URLs are in `self-hosting.md`.
 
-The live project is only ever read. Nothing is uploaded to it.
+The live project is only ever read. Nothing is uploaded to it. If Google Drive is connected, each encrypted backup is also sent there (below).
 
 ## How each backup is checked
 The finished, encrypted file is opened again and restored into a throwaway database with no network address. Every table is compared with the live one (number of rows and a checksum of the contents), and every file by checksum. It only counts as a backup if everything matches. Older copies are only removed after a new one passes.
@@ -29,7 +29,26 @@ It asks for the Session pooler connection string, database password, a Supabase 
 | `dk-backup status` | Last result and next run |
 | `dk-backup check NAME` | Test an older backup again |
 | `dk-backup open NAME FOLDER` | Unlock one into a new folder |
+| `dk-backup drive` | Connect Google Drive, or send any missing copies now |
 | `dk-backup alerts` | Set the address to ping, so a failed or missing backup sends an alert |
+
+## Second copy in Google Drive
+Each encrypted backup is sent to the **DK Timesheet & Jobs Backups** folder, at the top level of My Drive, after it passes its checks. Google's checksum of the copy must match the one on the NUC. A missed night catches up next time. Copies past their keep-by date go to the Drive bin, where Google keeps them for 30 more days. If the Drive copy fails, the backup on the NUC is still kept, but the run counts as failed so the alert goes out.
+
+The NUC can only see files it put there itself (`drive.file` permission), nothing else in the Drive. The folder can be moved within Drive; the NUC still finds it.
+
+Set up once:
+1. In [Google Cloud](https://console.cloud.google.com/projectcreate) make a project called **DK Backups**. Keep it separate from **DK Jobs**, which is in Testing: sign-ins to a Testing project stop after 7 days.
+2. Turn on the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) in it.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview): Get started, name **DK Backups**, audience **External**. Then **Audience → Publish app**, so it says "In production".
+4. **Clients → Create client**, type **TVs and Limited Input devices**. Copy the client ID and secret.
+5. On the NUC run `dk-backup drive` and follow the prompts. The sign-in is saved only in `/etc/dk-backup/google-drive.json`.
+
+To cut it off: [Google account → Third-party connections](https://myaccount.google.com/connections), remove DK Backups.
+
+**If the NUC is gone:** download a backup from Drive. On any computer with GnuPG, `gpg -d NAME.tar.gpg | tar x` and the encryption password opens it. Then carry on from step 2 below.
+
+Tests: see the top of `scripts/backup/test_drive.py`.
 
 ## Restoring for real
 **Don't restore over the live project.** Restore into a new, empty Supabase project (or the NUC's own Supabase), check it, then point the apps at it. Tested on made-up data: the login, all rows and all access rules came back.

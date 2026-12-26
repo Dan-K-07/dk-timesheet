@@ -14,9 +14,9 @@ A run:
      inside this container, then compares every table and file with the live copy.
   4. Only if everything matches, gives the file its final name and removes
      copies that are past their keep-by date.
+  5. If Google Drive is set up (drive.py), sends the encrypted file there too.
 """
 import argparse
-import hashlib
 import http.client
 import json
 import os
@@ -35,6 +35,9 @@ from pathlib import Path
 
 import psycopg2
 from psycopg2 import sql
+
+import drive
+from common import BackupError, plural, say, sha256_file
 
 CONFIG_FILE = Path("/config/settings")
 BACKUP_DIR = Path("/backups")
@@ -61,18 +64,6 @@ SAME_FORMAT = (
     "set bytea_output = 'hex'; set extra_float_digits = 1; set statement_timeout = 0; "
     "set idle_in_transaction_session_timeout = 0; set search_path = pg_catalog;"
 )
-
-
-class BackupError(Exception):
-    """A problem worth telling Dan about in plain English."""
-
-
-def say(text):
-    print(text, flush=True)
-
-
-def plural(n, word):
-    return f"{n} {word}{'' if n == 1 else 's'}"
 
 
 def read_config():
@@ -196,11 +187,6 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     """Never follow a redirect: it would send the secret key to another address."""
     def redirect_request(self, *args, **kwargs):
         return None
-
-
-def sha256_file(path):
-    with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def safe_path(root, *parts):
@@ -478,6 +464,15 @@ def run(keep):
     for old in to_remove([p.name for p in BACKUP_DIR.iterdir()]):
         (BACKUP_DIR / old).unlink()
     report(manifest, final, notes)
+    if drive.is_set_up():
+        send_to_drive()
+
+
+def send_to_drive():
+    try:
+        say("  Google Drive:    " + drive.send(BACKUP_DIR, NAME, to_remove))
+    except BackupError as e:
+        raise BackupError(f"The backup on the NUC is fine, but the Google Drive copy failed.\n  Details: {e}") from None
 
 
 def report(manifest, final, notes):
@@ -513,6 +508,7 @@ def main():
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run")
     p.add_argument("--keep", action="store_true")
+    sub.add_parser("drive")
     p = sub.add_parser("check")
     p.add_argument("name")
     p = sub.add_parser("open")
@@ -521,6 +517,10 @@ def main():
     try:
         if args.cmd == "run":
             run(args.keep)
+            return
+        if args.cmd == "drive":
+            drive.connect()
+            send_to_drive()
             return
         source = BACKUP_DIR / Path(args.name).name
         if not source.is_file():
