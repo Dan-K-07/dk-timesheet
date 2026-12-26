@@ -30,6 +30,8 @@ function makeClient(server, device) {
     async function run() {
       await null;
       if (!device.online) return { data: null, error: { message: "Failed to fetch" } };
+      // The two-step lock: a password-only login sees nothing and can't add anything.
+      if (server.locked && !device.fullLogin) return op === "insert" ? { data: null, error: { code: "42501", message: "new row violates row-level security policy" } } : { data: [], error: null };
       if (op !== "select" && server.beforeWrite) { const f = server.beforeWrite; server.beforeWrite = null; f(); }
       const hit = server.row && filters.every(([k, v]) => server.row[k] === v);
       if (op === "select") return { data: hit ? [copy(server.row)] : [], error: null };
@@ -45,7 +47,7 @@ function makeClient(server, device) {
     return q;
   }
   const channel = { on() { return channel; }, subscribe() { return channel; } };
-  return { from: query, channel: () => channel, removeChannel() {}, auth: {} };
+  return { from: query, channel: () => channel, removeChannel() {}, realtime: { setAuth() {} }, auth: {} };
 }
 
 /* app: "timesheets" or "jobs". storage: pass a previous device's to reopen the app. */
@@ -57,7 +59,7 @@ export function makeDevice(app, server, storage = new Map()) {
   }
   const el = () => ({ textContent: "", style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} });
   const ctx = vm.createContext({
-    console, Date: FakeDate, URL,
+    console, Date: FakeDate, URL, atob,
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
       setItem: (k, v) => {
@@ -79,12 +81,12 @@ export function makeDevice(app, server, storage = new Map()) {
   });
   ctx.window = ctx;
   const files = app === "jobs"
-    ? ["js/sync-merge.js", "jobs/js/core.js", "jobs/js/model.js", "jobs/js/expenses.js"]
-    : ["js/config.js", "js/storage.js", "js/utils.js", "js/settings.js", "js/sync-merge.js", "js/sync.js"];
+    ? ["js/sync-merge.js", "js/two-step.js", "jobs/js/core.js", "jobs/js/model.js", "jobs/js/expenses.js"]
+    : ["js/config.js", "js/storage.js", "js/utils.js", "js/settings.js", "js/sync-merge.js", "js/two-step.js", "js/sync.js"];
   for (const f of files) if (existsSync(join(root, f))) vm.runInContext(readFileSync(join(root, f), "utf8"), ctx, { filename: f });
   Object.assign(ctx, {
     render() { device.renders = (device.renders || 0) + 1; }, toast: (m) => device.toasts.push(m), updateSaveBar() {}, formChanged: () => false, catchUpJobCharges() {},
-    loadExpensesCache() {}, subscribeDocRealtime() {}, loadDocuments() {}, subscribeExpensesRealtime() {}, loadExpenses() {},
+    expenseChannel: null, loadExpensesCache() {}, subscribeDocRealtime() {}, loadDocuments() {}, subscribeExpensesRealtime() {}, loadExpenses() {},
     openFormChanged: () => !!device.typing, fmtDate: (d) => d
   });
   storage.set("dk_timesheet_auth_v1", JSON.stringify({ user: USER }));

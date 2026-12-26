@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.11.0"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.12.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -90,7 +90,7 @@ function emptyData() {
 var state = {
   data: emptyData(),
   route: { tab: "home", id: null },
-  authed: false, user: null, authChecking: true, authBusy: false, authError: "", authInfo: "", authMode: "login",
+  authed: false, user: null, authChecking: true, authBusy: false, authError: "", authInfo: "", authMode: "login", authNext: "",
   startingSession: false, syncStatus: "off",
   // UI
   jobFilter: "active", jobSearch: "",
@@ -470,6 +470,7 @@ async function doSyncPush() {
     state.syncStatus = "synced";
     showSyncMessage();
   } catch (e) {
+    if (await handleRefused(e)) return;
     state.syncStatus = "error";
     syncRetryTimer = setTimeout(doSyncPush, 30000);
   }
@@ -518,15 +519,16 @@ function initAuth() {
   window.addEventListener("online", function () {
     retryUnsyncedNow();
     if (state.authed && !state.user) {
-      client.auth.getSession().then(function (r) { if (r.data && r.data.session) startSession(r.data.session.user); });
+      client.auth.getSession().then(function (r) { if (r.data && r.data.session) enterSession(r.data.session); });
     }
   });
 }
 function handleAuthEvent(event, session) {
-  if (event === "SIGNED_OUT") { if (state.authed) endSession(); return; }
+  if (event === "SIGNED_OUT") { if (state.authed || onTwoStepScreen()) endSession(); return; }
+  if (twoStepHandled(event, session)) return;
   if (event === "INITIAL_SESSION") {
     state.authChecking = false;
-    if (session) { startSession(session.user); return; }
+    if (session) { enterSession(session); return; }
     if (hasStoredSession()) { if (!state.authed) enterOfflineMode(); return; }
     if (state.authed) endSession(); else render();
     return;
@@ -536,6 +538,8 @@ function handleAuthEvent(event, session) {
   }
 }
 function enterOfflineMode() {
+  // The password was accepted but the code was never entered.
+  if (storedLoginNeedsCode()) { showTwoStepScreen("code"); return; }
   state.authChecking = false; state.authed = true; state.syncStatus = "error";
   render(); runSubscriptions();
   toast("Couldn't reach sync — showing your last saved data.");
@@ -558,6 +562,7 @@ async function startSession(user) {
     subscribeRealtime();
     state.syncStatus = "synced";
   } catch (e) {
+    if (await handleRefused(e)) { state.startingSession = false; return; }
     state.syncStatus = "error";
     toast("Couldn't reach sync (" + errMessage(e) + ") — showing your last saved data.");
   }
@@ -569,6 +574,7 @@ function endSession() {
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} realtimeChannel = null; }
   clearTimeout(syncPushTimer); clearTimeout(syncRetryTimer); syncPushTimer = syncRetryTimer = null;
   state.authed = false; state.user = null; state.syncStatus = "off"; state.authMode = "login";
+  forgetTwoStep();
   render();
 }
 async function signIn(email, password) {
@@ -582,7 +588,7 @@ async function signIn(email, password) {
     state.authError = /invalid login/i.test(errMessage(res.error)) ? "Email or password is incorrect." : "Couldn't sign in (" + errMessage(res.error) + ").";
     render(); return;
   }
-  startSession(res.data.user);
+  enterSession(res.data.session);
 }
 async function logout() {
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} realtimeChannel = null; }
