@@ -11,12 +11,10 @@ function syncStatusLabel() {
   }
 }
 function updateSyncStatusUI() {
-  var pill = document.getElementById("syncStatusPill");
-  if (!pill) return;
-  var dot = pill.querySelector(".sync-dot");
-  var label = pill.querySelector(".sync-label");
-  if (dot) dot.className = "sync-dot " + state.syncStatus;
-  if (label) label.textContent = syncStatusLabel();
+  document.querySelectorAll(".sync-pill").forEach(function (pill) {
+    pill.querySelector(".sync-dot").className = "sync-dot " + state.syncStatus;
+    pill.querySelector(".sync-label").textContent = syncStatusLabel();
+  });
 }
 function formatTimeShort(d) { return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 

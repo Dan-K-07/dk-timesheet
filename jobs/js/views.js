@@ -343,9 +343,10 @@ function renderSidebar() {
       '</div>' +
     '</aside>';
 }
-// Phones: slim bar at the top, tab bar at the bottom (same layout as Sky Spark).
+// Phones: slim bar at the top (with the sync dot), tab bar at the bottom (same layout as Sky Spark).
 function renderMobileBar() {
   return '<div class="mobile-bar"><span class="brand-badge sm">DK</span><span class="mobile-title">DK Jobs</span>' +
+    '<span class="sync-pill"><span class="sync-dot ' + state.syncStatus + '"></span><span class="sync-label">' + syncStatusLabel() + '</span></span>' +
     '<a class="icon-only" href="' + attr(timesheetAppUrl()) + '" title="Open Timesheet" aria-label="Open Timesheet">' + icon("swap") + '</a></div>';
 }
 function renderBottomNav() {

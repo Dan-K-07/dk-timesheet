@@ -54,6 +54,37 @@ function matchType(v) {
   return s;
 }
 
+/* ============ Excel tool (SheetJS) ============ */
+// Big, so it's fetched the first time an import or export needs it.
+var XLSX_FILE = "js/vendor/xlsx-0.20.3.full.min.js";
+var xlsxLoading = null;
+function withXLSX(run, onFail) {
+  if (window.XLSX) { run(); return; }
+  if (!xlsxLoading) {
+    xlsxLoading = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = XLSX_FILE;
+      s.onload = resolve;
+      s.onerror = function () { s.remove(); xlsxLoading = null; reject(); }; // so the next try fetches it again
+      document.head.appendChild(s);
+    });
+  }
+  xlsxLoading.then(run, function () {
+    toast("Couldn't load the Excel tool. Check your connection and try again.");
+    if (onFail) onFail();
+  });
+}
+// SheetJS turns CSV times such as 00:30 into fractions of a day, which would
+// make a 30 minute break 0.02 hours. Times are kept as they were typed.
+function readCsvWorkbook(text) {
+  var wb = XLSX.read(text, { type: "string" }), typed = XLSX.read(text, { type: "string", raw: true });
+  var ws = wb.Sheets[wb.SheetNames[0]], asTyped = typed.Sheets[typed.SheetNames[0]];
+  Object.keys(asTyped).forEach(function (k) {
+    if (k[0] !== "!" && /^\s*\d{1,2}:\d/.test(asTyped[k].v)) ws[k] = asTyped[k];
+  });
+  return wb;
+}
+
 /* ============ Import template ============ */
 // The columns the importer reads (any order; other columns are ignored).
 // (Import also reads a "TOIL Banked" column, as in the app's own exports, but

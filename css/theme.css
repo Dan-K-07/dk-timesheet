@@ -303,3 +303,46 @@ body.dk-theme {
 }
 .skip-link:focus-visible { transform: none; outline: 2px solid var(--ink); outline-offset: 2px; }
 .main:focus { outline: none; }
+
+/* ---- Date and time boxes ----
+   iPhones draw their own version, which ignores the box's width and runs over
+   the next one. This makes them behave like every other box. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+input[type="date"].field-input, input[type="time"].field-input { min-height: 38px; }
+input::-webkit-date-and-time-value { text-align: left; }
+.field, .bulk-field-row { min-width: 0; }
+
+/* ---- Sync dot in the phone's top bar: a dot when all is well, words when not ---- */
+.dk-theme .mobile-bar .sync-pill { flex: none; padding: 0; color: var(--side-ink); white-space: nowrap; }
+.dk-theme .mobile-bar .sync-dot { width: 9px; height: 9px; }
+.mobile-bar .sync-dot.synced + .sync-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---- All Data on a phone: each day is a card ---- */
+@media (max-width: 767px) {
+  .bulk-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-table, .day-table thead, .day-table tbody { display: block; min-width: 0; }
+  .day-table .col-only, .day-table th:not(.check-cell) { display: none; }
+  .day-table thead tr, .day-table .form-row, .day-table .form-row > td { display: block; }
+  .day-table th.check-cell { display: flex; align-items: center; gap: 12px; width: auto; padding: 12px 16px; text-transform: none; letter-spacing: 0; font-size: 13px; }
+  .day-table .card-only { display: inline; }
+  .day-table .day-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center;
+    grid-template-areas: "check date type" ". info pay" ". notes notes" ". act act";
+    padding: 12px 16px 6px; border-bottom: 1px solid var(--line); cursor: pointer;
+  }
+  .day-table .day-row:last-child { border-bottom: none; }
+  .day-table .day-row > td { padding: 0; border: none; background: none; }
+  .day-table .check-cell { grid-area: check; }
+  .day-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+  .day-table .day-row > .date-cell { grid-area: date; font-weight: 600; white-space: normal; }
+  .day-table .type-cell { grid-area: type; text-align: right; }
+  .day-table .day-row > .card-cell { display: block; grid-area: info; align-self: start; }
+  .day-table .pay-cell { grid-area: pay; align-self: start; }
+  .dk-theme .day-table .pay-cell { font-size: 15px; font-weight: 600; }
+  .card-times { font-size: 15px; }
+  .card-times small, .card-worked { font-size: 13px; color: var(--ink-dim); }
+  .day-table .notes-cell { grid-area: notes; max-width: none; white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  .day-table .actions-cell { grid-area: act; }
+  .day-table .row-actions { justify-content: flex-start; margin-left: -10px; }
+  .day-table .icon-btn { min-height: 40px; padding: 4px 10px; }
+}

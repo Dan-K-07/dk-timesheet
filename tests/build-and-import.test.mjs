@@ -1,0 +1,81 @@
+// The Excel tool and CSV reading, what gets published, and the security headers.
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadApp, plain, shift } from "./calc-helpers.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (f) => readFileSync(join(root, f), "utf8");
+
+function appWithExcel() {
+  const app = loadApp("timesheets");
+  vm.runInContext(read(app.XLSX_FILE), app);
+  return app;
+}
+const fields = (app) => plain(app.state.entries).map((e) => [e.date, e.start, e.end, e.breakHrs, e.rate, e.type]);
+
+test("the Excel tool is a version without the known security faults", () => {
+  const [major, minor, patch] = appWithExcel().XLSX.version.split(".").map(Number);
+  assert.ok(major > 0 || minor > 20 || (minor === 20 && patch >= 2));
+});
+
+test("CSV import keeps times and breaks as typed", () => {
+  const app = appWithExcel();
+  app.importWorkbook(app.readCsvWorkbook("Date,Start,End,Break,Rate,Type\n2025-06-29,08:00,17:00,00:30,15,Warehouse\n2025-07-01,8:00 AM,5:00 PM,1:00,15.5,On Site\n"));
+  assert.deepEqual(fields(app), [
+    ["2025-06-29", "08:00", "17:00", "0.5", 15, "Warehouse"],
+    ["2025-07-01", "08:00", "17:00", "1", 15.5, "On Site"]
+  ]);
+});
+
+// Looks wrong: 06/01/2025 should be 6 January. Reported to Dan, not changed.
+test("CSV import reads 06/01/2025 as 1 June, as it is now", () => {
+  const app = appWithExcel();
+  app.importWorkbook(app.readCsvWorkbook("Date,Start,End,Break,Rate,Type\n06/01/2025,08:00,17:00,0.5,15,Warehouse\n13/01/2025,08:00,17:00,0.5,15,Warehouse\n"));
+  assert.deepEqual(fields(app).map((e) => e[0]), ["2025-06-01", "2025-01-13"]);
+});
+
+test("a day exported to Excel comes back the same, in new and old Excel files", () => {
+  for (const bookType of ["xlsx", "xls"]) {
+    const app = appWithExcel();
+    let file;
+    const write = app.XLSX.write;
+    app.XLSX.write = (wb) => (file = write(wb, { bookType, type: "array" }));
+    app.offerDownload = () => {};
+    app.state.entries = [shift("2025-03-30", "22:00", "06:00", { type: "On Site" }), shift("2025-10-26", "08:00", "17:30")];
+    app.exportXLSX();
+    app.state.entries = [];
+    app.importWorkbook(app.XLSX.read(new Uint8Array(file), { type: "array" }));
+    assert.deepEqual(fields(app).sort(), [
+      ["2025-03-30", "22:00", "06:00", "0.5", 15, "On Site"],
+      ["2025-10-26", "08:00", "17:30", "0.5", 15, "Warehouse"]
+    ]);
+  }
+});
+
+test("Netlify publishes only the app files", () => {
+  execFileSync(process.execPath, [join(root, "scripts/build.mjs"), "netlify"]);
+  assert.deepEqual(readdirSync(join(root, "dist")).sort(), ["css", "fonts", "index.html", "jobs", "js"]);
+});
+
+test("every script in both pages is our own file and exists, except Google sign-in", () => {
+  for (const [page, dir] of [["index.html", "."], ["jobs/index.html", "jobs"]]) {
+    const html = read(page);
+    assert.equal(/<script>/.test(html), false, "scripts inside the page are blocked by the security headers");
+    for (const [, src] of html.matchAll(/<script src="([^"]+)"/g)) {
+      if (src === "https://accounts.google.com/gsi/client") continue;
+      assert.ok(existsSync(join(root, dir, src)), src);
+    }
+  }
+});
+
+test("the NUC and Netlify send the same security headers", () => {
+  const nuc = Object.fromEntries([...read("nginx/security-headers.conf").matchAll(/^add_header (\S+) "([^"]+)" always;/gm)].map((m) => [m[1], m[2]]));
+  const netlify = Object.fromEntries([...read("netlify.toml").matchAll(/^\s+([A-Z][\w-]+) = "([^"]+)"$/gm)].map((m) => [m[1], m[2]]));
+  assert.ok(nuc["Content-Security-Policy"]);
+  assert.deepEqual(netlify, nuc);
+});

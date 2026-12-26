@@ -49,10 +49,10 @@ function attachEvents() {
   bindIf("emptyAdd", "click", function () { state.tab = "log"; state.adding = true; render(); scrollToForm(); });
   bindIf("emptyImport", "click", function () { document.getElementById("fileInput").click(); });
   bindIf("importBtn", "click", function () { document.getElementById("fileInput").click(); });
-  bindIf("templateBtn", "click", downloadImportTemplate);
-  bindIf("emptyTemplate", "click", downloadImportTemplate);
+  bindIf("templateBtn", "click", function () { withXLSX(downloadImportTemplate); });
+  bindIf("emptyTemplate", "click", function () { withXLSX(downloadImportTemplate); });
   bindIf("exportCsvBtn", "click", exportCSV);
-  bindIf("exportXlsxBtn", "click", exportXLSX);
+  bindIf("exportXlsxBtn", "click", function () { withXLSX(exportXLSX); });
   bindIf("sortBtn", "click", function () { state.sortDir = state.sortDir === "asc" ? "desc" : "asc"; state.logPage = 0; render(); });
   bindIf("filterMonth", "change", function (ev) { state.filterMonth = ev.target.value; state.logPage = 0; render(); });
   bindIf("filterType", "change", function (ev) { state.filterType = ev.target.value; state.logPage = 0; render(); });
@@ -137,6 +137,15 @@ function attachEvents() {
       state.adding = false;
       state.copyingId = null;
       render();
+    });
+  });
+  // On a phone, tapping a day's card opens it too. Not while another form has
+  // unsaved changes, so a stray tap can't lose them.
+  document.querySelectorAll(".day-row").forEach(function (row) {
+    row.addEventListener("click", function (ev) {
+      if (!window.matchMedia("(max-width: 767px)").matches || ev.target.closest("button, input, a")) return;
+      if (openFormChanged()) { toast("Save or cancel the open form first."); return; }
+      row.querySelector("[data-edit]").click();
     });
   });
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
@@ -492,8 +501,7 @@ document.getElementById("fileInput").addEventListener("change", function (ev) {
   reader.onload = function (e) {
     try {
       if (/\.csv$/i.test(file.name)) {
-        var wb = XLSX.read(e.target.result, { type: "string" });
-        importWorkbook(wb);
+        importWorkbook(readCsvWorkbook(e.target.result));
       } else {
         var data = new Uint8Array(e.target.result);
         var wb2 = XLSX.read(data, { type: "array" });
@@ -504,6 +512,8 @@ document.getElementById("fileInput").addEventListener("change", function (ev) {
     }
     ev.target.value = "";
   };
-  if (/\.csv$/i.test(file.name)) reader.readAsText(file);
-  else reader.readAsArrayBuffer(file);
+  withXLSX(function () {
+    if (/\.csv$/i.test(file.name)) reader.readAsText(file);
+    else reader.readAsArrayBuffer(file);
+  }, function () { ev.target.value = ""; });
 });

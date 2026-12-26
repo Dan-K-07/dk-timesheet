@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.10.1"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.11.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -371,10 +371,10 @@ function syncStatusLabel() {
   }
 }
 function updateSyncStatusUI() {
-  var pill = document.getElementById("syncStatusPill");
-  if (!pill) return;
-  pill.querySelector(".sync-dot").className = "sync-dot " + state.syncStatus;
-  pill.querySelector(".sync-label").textContent = syncStatusLabel();
+  document.querySelectorAll(".sync-pill").forEach(function (pill) {
+    pill.querySelector(".sync-dot").className = "sync-dot " + state.syncStatus;
+    pill.querySelector(".sync-label").textContent = syncStatusLabel();
+  });
 }
 
 /* The account's row is only ever sent or fetched through this, so changes
