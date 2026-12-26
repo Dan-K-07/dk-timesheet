@@ -10,8 +10,9 @@
 --   2. Timesheet v2.17.1 and Jobs v2.9.5 (or later) must be live, on the
 --      NUC sites and on Netlify. Older versions use the public links, so
 --      "View" would stop working in them.
---   3. In the new version, open an old document and a recent one. If both
---      open, they will still open afterwards.
+--   3. In the new version, upload a made-up test file and open it with
+--      View. If it opens, it will still open afterwards. (The store was
+--      empty at the backup on 2026-12-25, so there are no older files.)
 --
 -- HOW TO RUN
 --   Supabase dashboard -> SQL Editor -> New query -> paste this whole
