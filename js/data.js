@@ -56,6 +56,11 @@ function inSummaryRange(e) {
   if (state.summaryTo && e.date > state.summaryTo) return false;
   return true;
 }
+/* Summary shows this year until another range is picked. */
+function useDefaultSummaryRange() {
+  if (state.summaryPicked) return;
+  state.summaryFrom = todayIso().slice(0, 4) + "-01-01"; state.summaryTo = "";
+}
 function summaryEntries() {
   if (!state.summaryFrom && !state.summaryTo) return state.entries;
   return state.entries.filter(inSummaryRange);

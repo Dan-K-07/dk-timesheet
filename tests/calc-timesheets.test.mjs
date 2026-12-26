@@ -202,10 +202,21 @@ test("the Excel export gives TOIL per year, or one total with carry-over on", ()
 });
 
 /* ---- Summary and exports ---- */
+const today = new Date().getFullYear() + "-06-10";
 const twoMonths = () => [shift("2026-05-06", "09:00", "17:30"), shift("2026-05-07", "09:00", "17:30"), shift("2026-06-10", "09:00", "17:30")];
 test("summary totals, averages and busiest month", () => {
   const s = timesheet(twoMonths()).summaryStats();
   assert.deepEqual([s.totalHours, s.totalPay, s.avgHours, s.avgPay, s.busiestKey, s.busiestPay], [24, 360, 12, 180, "2026-05", 240]);
+});
+test("Summary starts on this year; the Excel export still covers everything until a range is picked", () => {
+  const app = timesheet([shift("2020-05-06", "09:00", "17:30"), shift(today, "09:00", "17:30")]);
+  app.useDefaultSummaryRange();
+  assert.deepEqual([app.summaryStats().totalHours, app.exportStats().totalHours], [8, 16]);
+  assert.equal(app.state.summaryFrom, today.slice(0, 4) + "-01-01");
+  app.state.summaryPicked = true; app.useDefaultSummaryRange();
+  assert.equal(app.exportStats().totalHours, 8);
+  app.state.summaryFrom = ""; app.useDefaultSummaryRange();
+  assert.equal(app.summaryStats().totalHours, 16);
 });
 test("the Excel export shows the busiest month's own pay", () => {
   const app = timesheet(twoMonths()), sheets = {};
