@@ -328,7 +328,7 @@ async function copyImportedReceipts(list) {
     var e = list[i];
     toast("Copying receipts… " + (i + 1) + " of " + list.length);
     try {
-      var res = await fetch(e.receiptUrl);
+      var res = await fetch(await receiptLink(e));
       if (!res.ok) throw new Error("HTTP " + res.status);
       var blob = await res.blob();
       var name = decodeURIComponent(e.receiptUrl.split("?")[0].split("/").pop() || "receipt");

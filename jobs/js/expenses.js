@@ -30,12 +30,29 @@ function prepareReceiptFile(file) {
 function receiptSignedUrl(path) {
   return sbClient.storage.from(RECEIPT_BUCKET).createSignedUrl(path, 600).then(function (r) { if (r.error) throw r.error; return r.data.signedUrl; });
 }
+// Some imported expenses may link to a file in the timesheet's documents store,
+// using the public link from before that store was made private. Gives the
+// file's path there, or "" for any other link.
+function timesheetDocPath(url) {
+  var start = SUPABASE_URL + "/storage/v1/object/public/documents/";
+  if (String(url || "").indexOf(start) !== 0) return "";
+  try { return decodeURIComponent(url.slice(start.length).split(/[?#]/)[0]); } catch (e) { return ""; }
+}
+// A link that opens this expense's receipt, wherever it's kept.
+async function receiptLink(e) {
+  if (e.receiptPath) return receiptSignedUrl(e.receiptPath);
+  var path = timesheetDocPath(e.receiptUrl);
+  if (!path) return e.receiptUrl;
+  var res = await sbClient.storage.from("documents").createSignedUrl(path, 600);
+  if (res.error) throw res.error;
+  return res.data.signedUrl;
+}
 // Shows a receipt inside the app (PDF or photo), with a button to open it in its own tab.
 function viewReceipt(e) {
   if (!e.receiptPath && !e.receiptUrl) return;
-  if (e.receiptPath && !state.user) { toast("You need a connection to view receipts."); return; }
+  if ((e.receiptPath || timesheetDocPath(e.receiptUrl)) && !state.user) { toast("You need a connection to view receipts."); return; }
   var isPdf = /\.pdf($|\?)/i.test(e.receiptPath || e.receiptUrl);
-  var urlP = e.receiptPath ? receiptSignedUrl(e.receiptPath) : Promise.resolve(e.receiptUrl);
+  var urlP = receiptLink(e);
   showModal({
     title: (e.merchant || "Receipt") + (e.date ? " · " + fmtDate(e.date) : ""),
     body: '<div class="receipt-view" id="receiptView"><div class="lr-sub">Loading…</div></div>',
@@ -243,7 +260,7 @@ async function exportReceiptsZip(list, name) {
     var e = withReceipts[i];
     toast("Collecting receipts… " + (i + 1) + " of " + withReceipts.length);
     try {
-      var url = e.receiptPath ? await receiptSignedUrl(e.receiptPath) : e.receiptUrl;
+      var url = await receiptLink(e);
       var res = await fetch(url); if (!res.ok) throw new Error("HTTP " + res.status);
       var blob = await res.blob();
       var ext = ((e.receiptPath || e.receiptUrl).split("?")[0].match(/\.([a-z0-9]{2,4})$/i) || [, blob.type === "application/pdf" ? "pdf" : "jpg"])[1].toLowerCase();

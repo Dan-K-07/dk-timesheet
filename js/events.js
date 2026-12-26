@@ -206,6 +206,13 @@ function attachEvents() {
     var label = document.getElementById("docLabel").value;
     uploadDocument(file, date, label);
   });
+  document.querySelectorAll("[data-doc-view]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-doc-view");
+      var doc = state.documents.filter(function (d) { return d.id === id; })[0];
+      if (doc) openDocument(doc);
+    });
+  });
   document.querySelectorAll("[data-doc-delete]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var id = btn.getAttribute("data-doc-delete");

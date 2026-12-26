@@ -10,10 +10,22 @@ function formatBytes(n) {
   if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
   return (n / (1024 * 1024)).toFixed(1) + " MB";
 }
-function docPublicUrl(storagePath) {
-  if (!sbClient) return "#";
-  var res = sbClient.storage.from(DOC_BUCKET).getPublicUrl(storagePath);
-  return (res && res.data && res.data.publicUrl) || "#";
+// Opens a document in a new tab. The files are private, so each view asks for
+// a fresh link that only a signed-in owner can get and that stops working
+// after 10 minutes.
+async function openDocument(doc) {
+  if (!state.user) { toast("You need a connection to view documents."); return; }
+  // Opened before the wait, or phones block it as a pop-up.
+  var win = window.open("", "_blank");
+  if (win) win.opener = null;
+  try {
+    var res = await sbClient.storage.from(DOC_BUCKET).createSignedUrl(doc.storage_path, 600);
+    if (res.error) throw res.error;
+    if (win) win.location = res.data.signedUrl; else location.href = res.data.signedUrl;
+  } catch (e) {
+    if (win) win.close();
+    toast("Couldn't open " + doc.filename + ": " + errMessage(e));
+  }
 }
 function sortedDocuments() {
   var arr = state.documents.slice();
