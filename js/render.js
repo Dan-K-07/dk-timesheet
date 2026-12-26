@@ -46,6 +46,8 @@ function renderGate() {
   var body;
   if (state.authChecking) {
     body = '<div class="gate-sub">Loading…</div>';
+  } else if (onTwoStepScreen()) {
+    body = renderTwoStepGate();
   } else if (state.authMode === "forgot") {
     body = '<div class="gate-sub">We’ll email you a link to set a new password.</div>' +
       '<form id="authForm" data-mode="forgot" novalidate>' +

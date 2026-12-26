@@ -71,3 +71,4 @@ Tests: see the top of `scripts/backup/test_drive.py`.
 4. Upload everything in `files/<bucket>/` to the same bucket and path.
 5. Turn on Realtime for the tables under `realtime_tables` in `manifest.json`, and set the dashboard settings above.
 6. Compare the row counts with `manifest.json`.
+7. In the new project remove the old authenticators (Authentication → Users → **Remove MFA factors**), as their codes may not work there. Then log in and set up new ones. See `two-step-login.md`.

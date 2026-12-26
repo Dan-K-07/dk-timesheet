@@ -135,6 +135,7 @@ async function doSyncPush() {
     state.lastSynced = new Date();
     showSyncMessage();
   } catch (e) {
+    if (await handleRefused(e)) return;
     state.syncStatus = "error";
     // Venue wifi often drops without the browser noticing, so try again
     // every 30 seconds as well as when the connection comes back.
@@ -221,7 +222,7 @@ function initAuth() {
     retryUnsyncedNow();
     if (state.authed && !state.user) {
       client.auth.getSession().then(function (r) {
-        if (r.data && r.data.session) startSession(r.data.session.user);
+        if (r.data && r.data.session) enterSession(r.data.session);
       });
     }
   });
@@ -229,19 +230,19 @@ function initAuth() {
 
 function handleAuthEvent(event, session) {
   if (event === "PASSWORD_RECOVERY") {
-    state.authMode = "reset";
-    state.authChecking = false;
-    render();
+    // With two-step login on, a new password needs a code first.
+    if (session) enterSession(session, "reset");
     return;
   }
   if (event === "SIGNED_OUT") {
-    if (state.authed) endSession();
+    if (state.authed || onTwoStepScreen()) endSession();
     return;
   }
+  if (twoStepHandled(event, session)) return;
   if (event === "INITIAL_SESSION") {
     state.authChecking = false;
     if (state.authMode === "reset") { render(); return; }
-    if (session) { startSession(session.user); return; }
+    if (session) { enterSession(session); return; }
     if (hasStoredSession()) { if (!state.authed) enterOfflineMode(); return; }
     // No usable session (e.g. it was revoked) - back to the login form.
     if (state.authed) endSession(); else render();
@@ -255,6 +256,8 @@ function handleAuthEvent(event, session) {
 // Signed in on this device before but the session couldn't be refreshed
 // (usually no signal): work from the local copy and reconnect later.
 function enterOfflineMode() {
+  // The password was accepted but the code was never entered.
+  if (storedLoginNeedsCode()) { showTwoStepScreen("code"); return; }
   state.authChecking = false;
   state.authed = true;
   state.syncStatus = "error";
@@ -294,6 +297,7 @@ async function startSession(user) {
     state.syncStatus = "synced";
     state.lastSynced = new Date();
   } catch (e) {
+    if (await handleRefused(e)) { state.startingSession = false; return; }
     state.syncStatus = "error";
     toast("Couldn't reach sync (" + errMessage(e) + ") — showing your last saved data.");
   }
@@ -310,6 +314,7 @@ function endSession() {
   state.user = null;
   state.syncStatus = "off";
   state.documents = [];
+  forgetTwoStep();
   state.authMode = "login";
   state.authError = "";
   state.authInfo = "";
@@ -333,7 +338,7 @@ async function signIn(email, password) {
     render();
     return;
   }
-  startSession(res.data.user);
+  enterSession(res.data.session);
 }
 
 async function sendPasswordReset(email) {

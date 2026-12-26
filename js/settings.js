@@ -254,6 +254,7 @@ function renderSettings() {
       '<p class="settings-help">Pick a colour for each day type, or choose a custom one. Text is adjusted automatically so it stays readable in light and dark mode.</p>' +
       typeRows +
     '</div>' +
+    renderTwoStepCard("calc-card settings-section") +
     '<p class="footnote">Settings are saved to your account, so they\u2019re the same on every device you log in on. Light/dark mode is set per device. Exports are not affected.</p>';
 }
 
