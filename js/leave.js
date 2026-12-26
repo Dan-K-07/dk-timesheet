@@ -59,7 +59,7 @@ function leaveDayHours() { return normalDayHours() || 8; }
 // Hours a Holiday entry uses: its hours, or a normal day if no times are entered.
 function holidayHours(e) {
   if (e.type !== "Holiday") return 0;
-  var hw = computeHoursWorked(e);
+  var hw = isOldBlankHoliday(e) ? null : computeHoursWorked(e);
   return hw !== null ? Math.max(0, hw) : leaveDayHours();
 }
 // Table cell for TOIL: hours, with the days on a small second line.

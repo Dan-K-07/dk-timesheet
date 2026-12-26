@@ -27,7 +27,10 @@ test("no times or no rate means no pay, not zero", () => {
 test("as it is now: same start and finish is 0 hours, not 24", () => {
   assert.deepEqual(one(shift("2026-06-10", "09:00", "09:00", { breakHrs: "" })), [0, 0, 0, 0]);
 });
-test("as it is now: a break longer than the shift gives minus hours and minus pay", () => {
+test("a break longer than the shift is spotted (it would give minus pay)", () => {
+  const app = timesheet([]), long = (start, end, breakHrs) => app.breakTooLong({ start, end, breakHrs });
+  assert.deepEqual([long("09:00", "10:00", "2"), long("09:00", "10:00", "1"), long("22:00", "02:00", "0.5"), long("", "", "0.5"), long("09:00", "10:00", "")], [true, false, false, false, false]);
+  // One saved before this check still shows as it did.
   assert.deepEqual(one(shift("2026-06-10", "09:00", "10:00", { breakHrs: "2" })), [1, -1, -15, 0]);
 });
 test("typing a break: hh:mm, decimal hours, or minutes when over 12", () => {
@@ -121,10 +124,35 @@ test("a TOIL day with no times uses a normal day, but shows no pay", () => {
   assert.equal(app.toilUsed(off), 8);
   assert.equal(app.computePay(off), null);
 });
-test("as it is now: TOIL banked earlier isn't trimmed if the day's overtime shrinks", () => {
-  // Was 08:00-19:00 with 2.5 hours banked, then the finish was bulk-edited to 16:30.
-  const e = shift("2026-06-10", "08:00", "16:30", { toilHrs: "2.5" });
-  assert.deepEqual(one(e), [8.5, 8, 82.5, 0]);
+test("a bulk edit cuts banked TOIL to the overtime that's left, and says which days", () => {
+  const long = (more) => shift("2026-06-10", "08:00", "19:00", Object.assign({ toilHrs: "2.5" }, more)); // 2.5 hours over
+  const edit = (patch) => {
+    const e = long(), other = long({ date: "2026-06-11" }), app = timesheet([e, other]);
+    const r = plain(app.applyBulkEdit([e.id], patch));
+    assert.equal(other.toilHrs, "2.5");
+    return [e.toilHrs, app.computePay(e), r.trimmed];
+  };
+  assert.deepEqual(edit({ end: "16:30" }), ["", 120, ["2026-06-10"]]); // was £82.50
+  assert.deepEqual(edit({ end: "18:00" }), ["1.5", 120, ["2026-06-10"]]);
+  assert.deepEqual(edit({ type: "Sick" }), ["", 157.5, ["2026-06-10"]]);
+  assert.deepEqual(edit({ end: "20:00" }), ["2.5", 135, []]);
+  assert.deepEqual(edit({ rate: "20" }), ["2.5", 160, []]);
+});
+test("a bulk edit that would leave a break longer than a shift changes nothing", () => {
+  const a = shift("2026-06-10", "08:00", "19:00"), b = shift("2026-06-11", "18:00", "19:00"), app = timesheet([a, b]);
+  assert.deepEqual(plain(app.applyBulkEdit([a.id, b.id], { breakHrs: "2" })), { badBreaks: ["2026-06-11"], trimmed: [] });
+  assert.deepEqual([a.breakHrs, b.breakHrs], ["0.5", "0.5"]);
+});
+test("a holiday with no times: 8 paid hours before 2025, no pay from then on", () => {
+  const off = (date, more) => shift(date, "", "", Object.assign({ type: "Holiday" }, more));
+  assert.deepEqual(one(off("2024-12-31")), [null, 8, 120, 0]);
+  assert.deepEqual(one(off("2024-06-12", { rate: "12.5" }), { dailyHours: 10 }), [null, 8, 100, 0]);
+  assert.deepEqual(one(off("2025-01-01")), [null, null, null, 0]);
+  assert.equal(one(off("2024-06-12", { rate: "" }))[2], null);
+  assert.deepEqual(one(off("2024-06-12", { start: "09:00", end: "13:00", breakHrs: "" })), [4, 4, 60, 0]);
+  for (const type of ["TOIL", "Sick", "Off", "Warehouse"]) assert.equal(one(off("2024-06-12", { type }))[2], null);
+  const e = off("2024-06-12"), app = timesheet([e], { dailyHours: 7.5 });
+  assert.equal(app.holidayHours(e), 7.5); // still one day of the allowance
 });
 test("holiday comes off the year's days, bank holidays come off their own", () => {
   const off = (date, more) => shift(date, "", "", Object.assign({ type: "Holiday", breakHrs: "" }, more));
@@ -179,12 +207,12 @@ test("summary totals, averages and busiest month", () => {
   const s = timesheet(twoMonths()).summaryStats();
   assert.deepEqual([s.totalHours, s.totalPay, s.avgHours, s.avgPay, s.busiestKey, s.busiestPay], [24, 360, 12, 180, "2026-05", 240]);
 });
-test("as it is now: the Excel export shows the whole period's pay beside Busiest Month", () => {
+test("the Excel export shows the busiest month's own pay", () => {
   const app = timesheet(twoMonths()), sheets = {};
   app.XLSX = { utils: { book_new: () => ({}), aoa_to_sheet: (r) => r, book_append_sheet: (wb, s, name) => { sheets[name] = s; } }, write: () => "" };
   app.offerDownload = () => {};
   app.exportXLSX();
-  assert.deepEqual(plain(sheets.Summary[3]), [24, 360, 12, 180, "May 2026 (£360.00)"]); // May was £240
+  assert.deepEqual(plain(sheets.Summary[3]), [24, 360, 12, 180, "May 2026 (£240.00)"]);
   assert.deepEqual(plain(sheets.All_Data[1]), ["2026-06-10", "09:00", "17:30", 8.5, 0.5, 8, 15, 120, "June 2026", "Warehouse", "", "", ""]);
 });
 
@@ -220,12 +248,30 @@ test("month by month: tax builds up over the year, so a quiet month gives some b
     ["2026-05", "2026/27", 100, -189.5, 0, 289.5]
   ]);
 });
-test("as it is now: earlier tax years use the 2026/27 rates, and all of April is in the new year", () => {
-  const e = (d) => shift(d, "09:00", "17:30", { rate: "300" });
-  const [a, b] = [monthly([e("2023-04-05")])[0], monthly([e("2026-04-05")])[0]];
-  assert.equal(a[1], "2023/24");
-  assert.equal(b[1], "2026/27");
-  assert.deepEqual(a.slice(2), b.slice(2)); // NI was really 12% in April 2023
+test("each tax year uses its own rates (all of April counts in the new year)", () => {
+  // £3,000 in one month, on emergency code so each month stands alone.
+  const month = (d, more) => monthly([shift(d, "09:00", "19:00", { breakHrs: "", rate: "300" })], Object.assign({ taxCode: "1257L M1" }, more))[0];
+  assert.deepEqual(["2023-03-08", "2023-04-05", "2023-12-06", "2024-01-10", "2024-03-06", "2024-04-10", "2025-06-11", "2026-04-08"].map((d) => month(d).slice(1)), [
+    ["2022/23", 3000, 390.35, 234.3, 2375.35], // NI 12%
+    ["2023/24", 3000, 390.35, 234.3, 2375.35],
+    ["2023/24", 3000, 390.35, 234.3, 2375.35],
+    ["2023/24", 3000, 390.35, 195.25, 2414.4], // NI 10%
+    ["2023/24", 3000, 390.35, 195.25, 2414.4],
+    ["2024/25", 3000, 390.35, 156.2, 2453.45], // NI 8%
+    ["2025/26", 3000, 390.35, 156.2, 2453.45],
+    ["2026/27", 3000, 390.35, 156.2, 2453.45]
+  ]);
+  const scots = ["2023-03-08", "2023-05-10", "2024-05-08", "2025-05-14", "2026-05-13"].map((d) => month(d, { taxCode: "S1257L M1" })[3]);
+  assert.deepEqual(scots, [397.13, 397.13, 396.29, 395.08, 392.43]);
+  const rates = (d, taxCode) => month(d, { taxCode })[3] / 3000;
+  assert.deepEqual(["2023-03-08", "2023-05-10", "2024-05-08"].map((d) => rates(d, "SD1")), [0.41, 0.42, 0.42]);
+  assert.deepEqual(["2023-03-08", "2023-05-10", "2024-05-08"].map((d) => rates(d, "SD2")), [0.46, 0.47, 0.45]);
+});
+test("the higher tax band stopped at £150,000 in 2022/23 and £125,140 since", () => {
+  const app = timesheet([]);
+  assert.equal(pence(app.cumulativeIncomeTax(150000, 12, "ew", app.TAX_YEARS[2022])), 52460);
+  assert.equal(pence(app.cumulativeIncomeTax(150000, 12, "ew", app.TAX_YEARS[2023])), 53703);
+  assert.equal(app.taxYearRates(2030), app.TAX_YEARS[app.LATEST_TAX_YEAR]);
 });
 
 /* ---- Regular expenses (year view) ---- */

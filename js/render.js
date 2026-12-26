@@ -323,7 +323,7 @@ function renderMonthlyTables(vals) {
         (showPension ? '<td class="num">' + fmtPay(r.pension) + '</td>' : "") +
         '<td class="num">' + fmtPay(r.net) + '</td></tr>';
     }).join("");
-    var colCount = 3 + (showLoan ? 1 : 0) + (showPension ? 1 : 0);
+    var colCount = 2 + (showLoan ? 1 : 0) + (showPension ? 1 : 0);
     return '<div class="section-title">Tax year ' + ty + '</div>' +
       '<div class="card month-table"><table><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Income Tax</th><th class="num">NI</th>' +
       (showLoan ? '<th class="num">Loan</th>' : "") + (showPension ? '<th class="num">Pension</th>' : "") +
@@ -333,7 +333,7 @@ function renderMonthlyTables(vals) {
   }).join("");
 
   return tablesHtml +
-    '<p class="footnote">This mimics real PAYE: Income Tax builds up against your year-to-date pay and allowance across the tax year (April\u2013March), while National Insurance and student loan are worked out fresh each month on that month\u2019s own pay \u2014 same as your actual payslips. A negative tax figure in a month is a genuine in-year refund: it happens when a quiet month follows a busy one, because your built-up tax-free allowance has outpaced what you\u2019ve earned so far that year. Still an estimate \u2014 not a substitute for your payslips or a tax professional.</p>';
+    '<p class="footnote">This mimics real PAYE: Income Tax builds up against your year-to-date pay and allowance across the tax year (April\u2013March), while National Insurance and student loan are worked out fresh each month on that month\u2019s own pay \u2014 same as your actual payslips. Each tax year uses its own rates (2022/23 to 2026/27), and your tax code is used for all of them. A negative tax figure in a month is a genuine in-year refund: it happens when a quiet month follows a busy one, because your built-up tax-free allowance has outpaced what you\u2019ve earned so far that year. Still an estimate \u2014 not a substitute for your payslips or a tax professional.</p>';
 }
 
 function renderPayCalcMonthly() {
@@ -517,7 +517,7 @@ function renderLog() {
       '<th>Type</th><th>Notes</th><th class="actions-col"></th>' +
     '</tr></thead><tbody>' + (rows || '<tr class="form-row"><td colspan="12" style="text-align:center;color:var(--ink-dim);padding:26px;">No entries match these filters.</td></tr>') + '</tbody></table></div>' +
     pager +
-    '<p class="footnote">' + (pages.length > 1 ? LOG_PAGE_DAYS + ' days per page. ' : '') + entries.length + ' of ' + state.entries.length + ' entries match. Data is saved in this browser only \u2014 export a copy from time to time.</p>';
+    '<p class="footnote">' + (pages.length > 1 ? LOG_PAGE_DAYS + ' days per page. ' : '') + entries.length + ' of ' + state.entries.length + ' entries match.</p>';
 }
 
 /* Page buttons under (and over) All Data: ‹ 1 2 3 … 10 ›, plus the dates
@@ -622,8 +622,14 @@ function typeOptionsHtml(selected) {
   }).join("");
 }
 
+// The rate on your latest entry, for a browser that hasn't saved one yet.
+function latestRate() {
+  var last = null;
+  state.entries.forEach(function (e) { if (parseFloat(e.rate) > 0 && (!last || e.date > last.date)) last = e; });
+  return last ? last.rate : "";
+}
 function renderEntryForm(existing) {
-  var e = existing || { date: "", start: "", end: "", breakHrs: "0.5", rate: state.lastRate || "", type: "Off", notes: "", toilHrs: "" };
+  var e = existing || { date: "", start: "", end: "", breakHrs: "0.5", rate: state.lastRate || latestRate(), type: "Off", notes: "", toilHrs: "" };
   return '<div class="card entry-form" id="entryForm">' +
     '<div class="form-grid">' +
       '<div class="field"><label>Date</label><input type="date" class="field-input" id="f_date" value="' + escapeHtml(e.date) + '"></div>' +

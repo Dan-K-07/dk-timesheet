@@ -47,7 +47,10 @@ function makeClient(server, device) {
     return q;
   }
   const channel = { on() { return channel; }, subscribe() { return channel; } };
-  return { from: query, channel: () => channel, removeChannel() {}, realtime: { setAuth() {} }, auth: {} };
+  return { from: query, channel: () => channel, removeChannel() {}, realtime: { setAuth() {} }, auth: {
+    // Like Supabase: with no signal the login is left behind.
+    async signOut() { if (!device.online) return { error: { message: "Failed to fetch" } }; device.storage.delete("dk_timesheet_auth_v1"); return { error: null }; }
+  } };
 }
 
 /* app: "timesheets" or "jobs". storage: pass a previous device's to reopen the app. */
@@ -104,6 +107,8 @@ export function makeDevice(app, server, storage = new Map()) {
     async reconnect() { tick(); device.online = true; await ctx.doSyncPush(); },
     async heard() { tick(); await ctx.handleRemoteChange({ new: copy(server.row) }); }, // live update arrives
     pending: () => ctx.hasUnsynced(),
+    logout: () => ctx.logout(),
+    async login() { tick(); storage.set("dk_timesheet_auth_v1", JSON.stringify({ user: USER })); await ctx.startSession(USER); },
     reopen: () => makeDevice(app, server, storage)
   });
 }

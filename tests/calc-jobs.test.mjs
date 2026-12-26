@@ -84,9 +84,9 @@ test("profit counts income when it's paid; equipment is kept separate", () => {
   const r = jobs(yearOfWork).buildReport(2026, "all");
   assert.deepEqual([r.turnover, r.allowable, r.profit, r.mileValue, r.categories.capital], [1000, 175, 825, 55, 800]);
 });
-test("switched to invoice date, sent invoices count too, and so do drafts (as it is now)", () => {
+test("switched to invoice date, sent invoices count too, but not drafts", () => {
   const r = jobs((d, s) => { yearOfWork(d); s.accountingBasis = "accruals"; }).buildReport(2026, "all");
-  assert.equal(r.turnover, 1509);
+  assert.equal(r.turnover, 1500);
 });
 test("quarters add up to the year", () => {
   const app = jobs(yearOfWork);

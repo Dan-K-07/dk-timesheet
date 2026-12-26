@@ -19,12 +19,24 @@ function computeHours(entry) {
   var diff = ((e - s) % 1440 + 1440) % 1440;
   return diff / 60;
 }
+// Dan's rule: a Holiday with no times counts as a paid 8-hour day if it's
+// dated before 2025. From 2025 times are always entered, so none means no pay.
+var OLD_HOLIDAY_HOURS = 8, OLD_HOLIDAY_BEFORE = "2025-01-01";
+function isOldBlankHoliday(entry) {
+  return entry.type === "Holiday" && !entry.start && !entry.end && !!entry.date && entry.date < OLD_HOLIDAY_BEFORE;
+}
 function computeHoursWorked(entry) {
+  if (isOldBlankHoliday(entry)) return OLD_HOLIDAY_HOURS;
   var h = computeHours(entry);
   if (h === null) return null;
   var brk = parseFloat(entry.breakHrs);
   if (isNaN(brk)) brk = 0;
   return h - brk;
+}
+// True when the break is longer than the shift, which would give minus pay.
+function breakTooLong(entry) {
+  var h = computeHours(entry), brk = parseFloat(entry.breakHrs);
+  return h !== null && brk > h;
 }
 // Pay for the day. Overtime hours banked as TOIL aren't paid now - they're
 // paid when you take them off (a TOIL day, paid like a holiday).
@@ -138,6 +150,16 @@ function toilBanked(entry) {
   var t = parseFloat(entry.toilHrs), hw = computeHoursWorked(entry);
   if (isNaN(t) || t <= 0 || !isWorkDay(entry)) return 0;
   return hw === null ? 0 : Math.min(t, Math.max(0, hw));
+}
+// Overtime hours banked as TOIL can't be more than the overtime there is now.
+// Trims this entry's if they are, and returns true if it did.
+function trimBankedToil(entry) {
+  var banked = parseFloat(entry.toilHrs);
+  if (isNaN(banked) || banked <= 0) { entry.toilHrs = ""; return false; }
+  var ot = computeOvertime(entry);
+  if (banked <= ot) return false;
+  entry.toilHrs = ot ? String(ot) : "";
+  return true;
 }
 // TOIL used by a TOIL day: its hours, or a normal day if no times are entered.
 function toilUsed(entry) {

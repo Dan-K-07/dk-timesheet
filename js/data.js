@@ -60,6 +60,24 @@ function summaryEntries() {
   if (!state.summaryFrom && !state.summaryTo) return state.entries;
   return state.entries.filter(inSummaryRange);
 }
+/* Makes the same change to several entries. Nothing is changed if it would
+   leave a break longer than its shift (badBreaks: those dates). TOIL banked
+   on them is cut if there's now less overtime (trimmed: those dates). */
+function applyBulkEdit(ids, patch) {
+  var picked = state.entries.filter(function (e) { return ids.indexOf(e.id) !== -1; });
+  var changesHours = ["type", "start", "end", "breakHrs"].some(function (k) { return k in patch; });
+  var result = { badBreaks: [], trimmed: [] };
+  if (changesHours) result.badBreaks = picked.filter(function (e) { return breakTooLong(Object.assign({}, e, patch)); }).map(function (e) { return e.date; });
+  if (result.badBreaks.length) return result;
+  picked.forEach(function (e) { Object.assign(e, patch); });
+  workByDateCache = null;
+  if (changesHours) result.trimmed = picked.filter(trimBankedToil).map(function (e) { return e.date; });
+  return result;
+}
+// "Mon 5 Jan 2026, Tue 6 Jan 2026 and 4 more"
+function listDates(dates) {
+  return dates.slice(0, 3).map(fmtDate).join(", ") + (dates.length > 3 ? " and " + (dates.length - 3) + " more" : "");
+}
 function aggregateByMonth() {
   var map = {};
   summaryEntries().forEach(function (e) {

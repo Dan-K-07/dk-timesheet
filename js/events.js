@@ -32,8 +32,8 @@ function attachEvents() {
   if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
 
   bindIf("logoutBtn", "click", function () {
-    var msg = "Log out? You'll need your email and password to get back in on this device.";
-    if (hasUnsynced()) msg += "\n\nThis device has changes that haven't synced yet. They're kept here and will be sent the next time you log in on this device.";
+    var msg = "Log out? Your data is taken off this browser and comes back when you log in again.";
+    if (hasUnsynced()) msg += "\n\nSome changes haven't synced yet. They'll be sent first. If that doesn't work, they're kept in this browser and sent the next time you log in here.";
     if (confirm(msg)) logout();
   });
 
@@ -81,10 +81,9 @@ function attachEvents() {
   if (saveBtn) saveBtn.addEventListener("click", function () {
     var vals = readFormValues();
     if (!vals.date) { toast("Pick a date before saving."); return; }
+    if (breakTooLong(vals)) { toast("The break is longer than the shift. Check the times and the break.", 5000); return; }
     // TOIL can only be banked from overtime on a work day, and no more than the overtime.
-    var ot = computeOvertime(vals), banked = parseFloat(vals.toilHrs);
-    if (!ot || isNaN(banked) || banked <= 0) vals.toilHrs = "";
-    else if (banked > ot) { vals.toilHrs = String(ot); toast("TOIL capped at the " + fmtHours(ot) + " hrs of overtime."); }
+    var trimmed = trimBankedToil(vals);
     var existingId = saveBtn.getAttribute("data-existing-id");
     delete vals.id;
     if (vals.rate !== "") saveRate(vals.rate);
@@ -100,7 +99,7 @@ function attachEvents() {
     }
     save();
     render();
-    toast("Saved.");
+    toast(trimmed ? "Saved. " + (vals.toilHrs ? "TOIL cut to the " + fmtHours(vals.toilHrs) + " of overtime." : "No overtime left, so no TOIL is banked.") : "Saved.", trimmed ? 5000 : 0);
   });
 
   // Enter in the entry form: a new entry moves on to the next box and adds
@@ -263,18 +262,22 @@ function attachEvents() {
     });
     if (!changes.length) { toast("Tick at least one field to change first."); return; }
 
-    state.entries.forEach(function (e) {
-      if (!state.selectedIds[e.id]) return;
-      changes.forEach(function (f) {
-        var raw = document.getElementById(f.input).value;
-        e[f.key] = f.transform ? f.transform(raw) : raw;
-      });
+    var patch = {};
+    changes.forEach(function (f) {
+      var raw = document.getElementById(f.input).value;
+      patch[f.key] = f.transform ? f.transform(raw) : raw;
     });
+    var result = applyBulkEdit(ids, patch);
+    if (result.badBreaks.length) {
+      toast("Nothing changed: the break would be longer than the shift on " + listDates(result.badBreaks) + ".", 7000);
+      return;
+    }
     clearSelection();
     state.bulkEditOpen = false;
     save();
     render();
-    toast("Updated " + changes.length + " field" + (changes.length === 1 ? "" : "s") + " on " + ids.length + " entr" + (ids.length === 1 ? "y" : "ies") + ".");
+    toast("Updated " + changes.length + " field" + (changes.length === 1 ? "" : "s") + " on " + ids.length + " entr" + (ids.length === 1 ? "y" : "ies") + "." +
+      (result.trimmed.length ? " Banked TOIL was cut to match the overtime on " + listDates(result.trimmed) + "." : ""), result.trimmed.length ? 8000 : 0);
   });
 }
 

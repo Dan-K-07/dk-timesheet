@@ -32,11 +32,19 @@ test("CSV import keeps times and breaks as typed", () => {
   ]);
 });
 
-// Looks wrong: 06/01/2025 should be 6 January. Reported to Dan, not changed.
-test("CSV import reads 06/01/2025 as 1 June, as it is now", () => {
+test("CSV dates are read day first, however they're typed", () => {
   const app = appWithExcel();
-  app.importWorkbook(app.readCsvWorkbook("Date,Start,End,Break,Rate,Type\n06/01/2025,08:00,17:00,0.5,15,Warehouse\n13/01/2025,08:00,17:00,0.5,15,Warehouse\n"));
-  assert.deepEqual(fields(app).map((e) => e[0]), ["2025-06-01", "2025-01-13"]);
+  const days = ["06/01/2025", "13/01/2025", "7/2/25", "06-Mar-25", "6 April 2025", "2025-05-06", "06/06/2025 00:00"];
+  app.importWorkbook(app.readCsvWorkbook("Date,Start,End,Break,Rate,Type,Notes\n" + days.map((d) => d + ",08:00,17:00,0.5,\u00A315.50,Warehouse,2/3").join("\n")));
+  assert.deepEqual(fields(app).map((e) => e[0]), ["2025-01-06", "2025-01-13", "2025-02-07", "2025-03-06", "2025-04-06", "2025-05-06", "2025-06-06"]);
+  assert.ok(app.state.entries.every((e) => e.rate === 15.5 && e.breakHrs === "0.5" && e.notes === "2/3"));
+});
+test("import leaves out rows whose break is longer than the shift, and says so", () => {
+  const app = appWithExcel(), said = [];
+  app.toast = (m) => said.push(m);
+  app.importWorkbook(app.readCsvWorkbook("Date,Start,End,Break,Rate,Type\n06/01/2025,08:00,17:00,0.5,15,Warehouse\n07/01/2025,08:00,09:00,2,15,Warehouse\n"));
+  assert.deepEqual(fields(app).map((e) => e[0]), ["2025-01-06"]);
+  assert.match(said[0], /1 entry added\. Left out.*7 Jan 2025/);
 });
 
 test("a day exported to Excel comes back the same, in new and old Excel files", () => {

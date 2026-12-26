@@ -250,6 +250,7 @@ function incomeDate(inv) {
     var p = i.paidDate || i.date;
     return inv.date && inv.date > p ? inv.date : p;
   }
+  if (inv.status === "draft") return null; // not income until it's sent
   if (accruals) return inv.date;
   return inv.status === "paid" ? (inv.paidDate || inv.date) : null;
 }

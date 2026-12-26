@@ -77,6 +77,45 @@ for (const app of ["timesheets", "jobs"]) {
   });
 }
 
+for (const app of ["timesheets", "jobs"]) for (const ended of [false, true]) {
+  test(`${app}: logging out when the database wants a code keeps unsent work${ended ? ", even if the login was ended elsewhere" : ""}`, async () => {
+    const server = makeServer(), d = makeDevice(app, server);
+    await d.open(); d.edit(add(app, "a")); await d.send();
+    d.edit(add(app, "unsent"));
+    server.locked = true;
+    d.ctx.getSupabase().auth.refreshSession = async () => ended ? { data: {}, error: { status: 400 } } : { data: { session: session("aal1", [factor]) } };
+    await d.logout();
+    assert.equal(d.storage.has(AUTH_KEY), false);
+    assert.equal(d.state.authMode, "login");
+    assert.match(d.toasts.at(-1), /kept in this browser/);
+    // The password alone sends nothing and shows nothing.
+    d.storage.set(AUTH_KEY, JSON.stringify(session("aal1", [factor])));
+    d.ctx.enterSession(session("aal1", [factor]));
+    assert.deepEqual([d.state.authMode, d.state.authed, saved(app, server.row)], ["code", false, ["a"]]);
+    d.fullLogin = true;
+    d.ctx.enterSession(session("aal2", [factor]));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(saved(app, server.row), ["a", "unsent"]);
+    assert.equal(d.pending(), false);
+  });
+}
+for (const app of ["timesheets", "jobs"]) {
+  test(app + ": a cleared browser shows and sends nothing until the code, then gets everything back", async () => {
+    const server = makeServer(), d = makeDevice(app, server);
+    await d.open(); d.edit(add(app, "a")); await d.send();
+    await d.logout();
+    server.locked = true;
+    const writes = server.writes, mine = () => (app === "jobs" ? d.state.data.clients : d.state.entries).length;
+    d.ctx.enterSession(session("aal1", [factor]));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual([d.state.authMode, mine(), server.writes], ["code", 0, writes]);
+    d.fullLogin = true;
+    d.ctx.enterSession(session("aal2", [factor]));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual([mine(), server.writes], [1, writes]);
+  });
+}
+
 test("every table in the database has the login code rule", () => {
   const dir = join(root, "supabase", "migrations");
   const sql = readdirSync(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n").replace(/^\s*--.*$/gm, "");

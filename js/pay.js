@@ -1,42 +1,63 @@
 "use strict";
 
-/* ============ UK take-home pay (2026/27 rates) ============ */
+/* ============ UK take-home pay ============ */
+/* Rates for each tax year, by the year it starts in (2023 = 2023/24), from
+   gov.uk. Bands are on *taxable* pay (after the tax-free allowance), as
+   HMRC's PAYE tables use them. The allowance (£12,570, shrinking over
+   £100,000) and the National Insurance limits are the same in all of them.
+   Each April: add the new year here. Student loan plan 5 starts in 2026/27. */
+var TAX_YEARS = {
+  2022: {
+    ew: [{ top: 37700, rate: 0.20 }, { top: 150000, rate: 0.40 }, { top: Infinity, rate: 0.45 }],
+    scotland: [{ top: 2162, rate: 0.19 }, { top: 13118, rate: 0.20 }, { top: 31092, rate: 0.21 }, { top: 150000, rate: 0.41 }, { top: Infinity, rate: 0.46 }],
+    loans: { plan1: 20195, plan2: 27295, plan4: 25375, postgrad: 21000 }
+  },
+  2023: {
+    ew: [{ top: 37700, rate: 0.20 }, { top: 125140, rate: 0.40 }, { top: Infinity, rate: 0.45 }],
+    scotland: [{ top: 2162, rate: 0.19 }, { top: 13118, rate: 0.20 }, { top: 31092, rate: 0.21 }, { top: 125140, rate: 0.42 }, { top: Infinity, rate: 0.47 }],
+    loans: { plan1: 22015, plan2: 27295, plan4: 27660, postgrad: 21000 }
+  },
+  2024: {
+    ew: [{ top: 37700, rate: 0.20 }, { top: 125140, rate: 0.40 }, { top: Infinity, rate: 0.45 }],
+    scotland: [{ top: 2306, rate: 0.19 }, { top: 13991, rate: 0.20 }, { top: 31092, rate: 0.21 }, { top: 62430, rate: 0.42 }, { top: 125140, rate: 0.45 }, { top: Infinity, rate: 0.48 }],
+    loans: { plan1: 24990, plan2: 27295, plan4: 31395, postgrad: 21000 }
+  },
+  2025: {
+    ew: [{ top: 37700, rate: 0.20 }, { top: 125140, rate: 0.40 }, { top: Infinity, rate: 0.45 }],
+    scotland: [{ top: 2827, rate: 0.19 }, { top: 14921, rate: 0.20 }, { top: 31092, rate: 0.21 }, { top: 62430, rate: 0.42 }, { top: 125140, rate: 0.45 }, { top: Infinity, rate: 0.48 }],
+    loans: { plan1: 26065, plan2: 28470, plan4: 32745, postgrad: 21000 }
+  },
+  2026: {
+    ew: [{ top: 37700, rate: 0.20 }, { top: 125140, rate: 0.40 }, { top: Infinity, rate: 0.45 }],
+    scotland: [{ top: 3967, rate: 0.19 }, { top: 16956, rate: 0.20 }, { top: 31092, rate: 0.21 }, { top: 62430, rate: 0.42 }, { top: 125140, rate: 0.45 }, { top: Infinity, rate: 0.48 }],
+    loans: { plan1: 26900, plan2: 29385, plan4: 33795, plan5: 25000, postgrad: 21000 }
+  }
+};
+var LATEST_TAX_YEAR = Math.max.apply(null, Object.keys(TAX_YEARS));
+// Years outside the table use the nearest one that's in it.
+function taxYearRates(startYear) {
+  return TAX_YEARS[startYear] || TAX_YEARS[startYear < LATEST_TAX_YEAR ? Math.min.apply(null, Object.keys(TAX_YEARS)) : LATEST_TAX_YEAR];
+}
+// National Insurance changed part way through 2023/24, so it goes by month:
+// 12% up to December 2023, 10% January to March 2024, 8% since. (Before
+// November 2022 it was higher still; that isn't covered.)
+function niMainRate(monthKeyStr) {
+  return monthKeyStr < "2024-01" ? 0.12 : monthKeyStr < "2024-04" ? 0.10 : 0.08;
+}
 function personalAllowance(income) {
   if (income <= 100000) return 12570;
   if (income >= 125140) return 0;
   return 12570 - (income - 100000) / 2;
 }
-function ukIncomeTaxEW(gross) {
-  var pa = personalAllowance(gross);
-  var taxable = Math.max(0, gross - pa);
-  var basicBand = 37700;
-  var higherBandTop = 125140 - pa;
-  var tax = 0;
-  tax += Math.min(taxable, basicBand) * 0.20;
-  if (taxable > basicBand) tax += (Math.min(taxable, higherBandTop) - basicBand) * 0.40;
-  if (taxable > higherBandTop) tax += (taxable - higherBandTop) * 0.45;
-  return Math.max(0, tax);
-}
-function ukIncomeTaxScotland(gross) {
-  var pa = personalAllowance(gross);
-  var taxable = Math.max(0, gross - pa);
-  var stdPA = 12570;
-  var bands = [
-    { top: 16537 - stdPA, rate: 0.19 },
-    { top: 29526 - stdPA, rate: 0.20 },
-    { top: 43662 - stdPA, rate: 0.21 },
-    { top: 75000 - stdPA, rate: 0.42 },
-    { top: 125140 - pa, rate: 0.45 },
-    { top: Infinity, rate: 0.48 }
-  ];
-  var tax = 0, prevTop = 0;
-  for (var i = 0; i < bands.length; i++) {
-    if (taxable <= prevTop) break;
-    var sliceTop = Math.min(taxable, bands[i].top);
-    tax += Math.max(0, sliceTop - prevTop) * bands[i].rate;
-    prevTop = bands[i].top;
+// Tax on taxable pay. `scale` is the share of the year it covers (1 = a year).
+function taxInBands(taxable, bands, scale) {
+  var tax = 0, prev = 0;
+  for (var i = 0; i < bands.length && taxable > prev; i++) {
+    var top = bands[i].top * scale;
+    tax += (Math.min(taxable, top) - prev) * bands[i].rate;
+    prev = top;
   }
-  return Math.max(0, tax);
+  return tax;
 }
 function employeeNI(gross) {
   var pt = 12570, uel = 50270;
@@ -45,59 +66,25 @@ function employeeNI(gross) {
   if (gross > uel) ni += (gross - uel) * 0.02;
   return ni;
 }
-function studentLoanRepayment(basis, plan) {
-  var thresholds = { plan1: 26900, plan2: 29385, plan4: 33795, plan5: 25000, postgrad: 21000 };
-  var rates = { plan1: 0.09, plan2: 0.09, plan4: 0.09, plan5: 0.09, postgrad: 0.06 };
-  if (!plan || !thresholds[plan]) return 0;
-  return Math.max(0, basis - thresholds[plan]) * rates[plan];
+var LOAN_RATES = { plan1: 0.09, plan2: 0.09, plan4: 0.09, plan5: 0.09, postgrad: 0.06 };
+// Student loan on a year's pay (scale 1) or a month's (scale 1/12).
+function studentLoanRepayment(pay, plan, scale, rates) {
+  if (!plan || !rates.loans[plan]) return 0;
+  return Math.max(0, pay - rates.loans[plan] * scale) * LOAN_RATES[plan];
 }
-function cumulativeIncomeTaxEW(ytdGross, monthIndex) {
+// Income Tax on the pay so far this tax year, with that share of the
+// allowance and bands (monthIndex 12 = the whole year).
+function cumulativeIncomeTax(ytdGross, monthIndex, region, rates) {
   var scale = monthIndex / 12;
-  var estAnnual = scale > 0 ? ytdGross / scale : ytdGross;
-  var pa = personalAllowance(estAnnual) * scale;
-  var taxable = Math.max(0, ytdGross - pa);
-  var basicBand = 37700 * scale;
-  var higherTop = 125140 * scale - pa;
-  var tax = 0;
-  tax += Math.min(taxable, basicBand) * 0.20;
-  if (taxable > basicBand) tax += (Math.min(taxable, higherTop) - basicBand) * 0.40;
-  if (taxable > higherTop) tax += (taxable - higherTop) * 0.45;
-  return Math.max(0, tax);
+  var allowance = personalAllowance(ytdGross / scale) * scale;
+  return taxInBands(Math.max(0, ytdGross - allowance), rates[region === "scotland" ? "scotland" : "ew"], scale);
 }
-function cumulativeIncomeTaxScotland(ytdGross, monthIndex) {
-  var scale = monthIndex / 12;
-  var estAnnual = scale > 0 ? ytdGross / scale : ytdGross;
-  var pa = personalAllowance(estAnnual) * scale;
-  var taxable = Math.max(0, ytdGross - pa);
-  var bands = [
-    { top: (16537 - 12570) * scale, rate: 0.19 },
-    { top: (29526 - 12570) * scale, rate: 0.20 },
-    { top: (43662 - 12570) * scale, rate: 0.21 },
-    { top: (75000 - 12570) * scale, rate: 0.42 },
-    { top: 125140 * scale - pa, rate: 0.45 },
-    { top: Infinity, rate: 0.48 }
-  ];
-  var tax = 0, prev = 0;
-  for (var i = 0; i < bands.length; i++) {
-    if (taxable <= prev) break;
-    var sliceTop = Math.min(taxable, bands[i].top);
-    tax += Math.max(0, sliceTop - prev) * bands[i].rate;
-    prev = bands[i].top;
-  }
-  return Math.max(0, tax);
-}
-function monthlyNI(monthGross) {
+function monthlyNI(monthGross, mainRate) {
   var pt = 12570 / 12, uel = 50270 / 12;
   if (monthGross <= pt) return 0;
-  var ni = (Math.min(monthGross, uel) - pt) * 0.08;
+  var ni = (Math.min(monthGross, uel) - pt) * mainRate;
   if (monthGross > uel) ni += (monthGross - uel) * 0.02;
   return ni;
-}
-function monthlyStudentLoan(monthGross, plan) {
-  var thresholds = { plan1: 26900, plan2: 29385, plan4: 33795, plan5: 25000, postgrad: 21000 };
-  var rates = { plan1: 0.09, plan2: 0.09, plan4: 0.09, plan5: 0.09, postgrad: 0.06 };
-  if (!plan || !thresholds[plan]) return 0;
-  return Math.max(0, monthGross - thresholds[plan] / 12) * rates[plan];
 }
 function allMonthsGrossMap() {
   var map = {};
@@ -114,7 +101,7 @@ function taxYearInfo(monthKeyStr) {
   var parts = monthKeyStr.split("-");
   var calYear = parseInt(parts[0], 10), calMonth = parseInt(parts[1], 10);
   var startYear = calMonth >= 4 ? calYear : calYear - 1;
-  return { label: startYear + "/" + String(startYear + 1).slice(2), monthIndex: ((calMonth - 4 + 12) % 12) + 1 };
+  return { startYear: startYear, label: startYear + "/" + String(startYear + 1).slice(2), monthIndex: ((calMonth - 4 + 12) % 12) + 1 };
 }
 function monthlyPayeBreakdown(vals) {
   var grossMap = allMonthsGrossMap();
@@ -123,13 +110,13 @@ function monthlyPayeBreakdown(vals) {
   keys.forEach(function (k) {
     var info = taxYearInfo(k);
     if (!byTaxYear[info.label]) byTaxYear[info.label] = [];
-    byTaxYear[info.label].push({ key: k, monthIndex: info.monthIndex, gross: grossMap[k] });
+    byTaxYear[info.label].push({ key: k, startYear: info.startYear, monthIndex: info.monthIndex, gross: grossMap[k] });
   });
 
   var rows = [];
   Object.keys(byTaxYear).sort().forEach(function (taxYearLabel) {
     var months = byTaxYear[taxYearLabel].slice().sort(function (a, b) { return a.monthIndex - b.monthIndex; });
-    var cumTaxableGross = 0, cumTaxPaid = 0, code = activeTaxCode(vals);
+    var cumTaxableGross = 0, cumTaxPaid = 0, code = activeTaxCode(vals), rates = taxYearRates(months[0].startYear);
     months.forEach(function (m) {
       var pensionAmount = vals.pensionMethod === "none" ? 0 : m.gross * (vals.pensionPct / 100);
       var taxableThisMonth = Math.max(0, m.gross - pensionAmount);
@@ -139,19 +126,17 @@ function monthlyPayeBreakdown(vals) {
       var monthTax;
       if (code && code.nonCumulative) {
         // Emergency (W1/M1/X): this month on its own, a twelfth of the allowance.
-        monthTax = taxWithCode(taxableThisMonth, code, 1 / 12, true);
+        monthTax = taxWithCode(taxableThisMonth, code, 1 / 12, true, rates);
       } else {
-        var due = code ? taxWithCode(cumTaxableGross, code, m.monthIndex / 12, false)
-          : vals.region === "scotland"
-          ? cumulativeIncomeTaxScotland(cumTaxableGross, m.monthIndex)
-          : cumulativeIncomeTaxEW(cumTaxableGross, m.monthIndex);
+        var due = code ? taxWithCode(cumTaxableGross, code, m.monthIndex / 12, false, rates)
+          : cumulativeIncomeTax(cumTaxableGross, m.monthIndex, vals.region, rates);
         monthTax = due - cumTaxPaid;
         if (code && code.k) monthTax = Math.min(monthTax, taxableThisMonth * 0.5);
       }
       cumTaxPaid += monthTax;
 
-      var monthNI = monthlyNI(niBasisThisMonth);
-      var monthLoan = monthlyStudentLoan(niBasisThisMonth, vals.loanPlan);
+      var monthNI = monthlyNI(niBasisThisMonth, niMainRate(m.key));
+      var monthLoan = studentLoanRepayment(niBasisThisMonth, vals.loanPlan, 1 / 12, rates);
       var net = m.gross - monthTax - monthNI - monthLoan - pensionAmount;
 
       rows.push({ taxYear: taxYearLabel, key: m.key, gross: m.gross, incomeTax: monthTax, ni: monthNI, loan: monthLoan, pension: pensionAmount, net: net });
@@ -160,16 +145,18 @@ function monthlyPayeBreakdown(vals) {
   return rows;
 }
 
+// A year's pay, at the latest tax year's rates.
 function computeTakeHome(vals) {
+  var rates = taxYearRates(LATEST_TAX_YEAR);
   var gross = vals.gross;
   var pensionAmount = vals.pensionMethod === "none" ? 0 : gross * (vals.pensionPct / 100);
   var taxBasis = Math.max(0, gross - pensionAmount);
   var niBasis = vals.pensionMethod === "sacrifice" ? Math.max(0, gross - pensionAmount) : gross;
   var code = activeTaxCode(vals);
-  var incomeTax = code ? taxWithCode(taxBasis, code, 1, true)
-    : vals.region === "scotland" ? ukIncomeTaxScotland(taxBasis) : ukIncomeTaxEW(taxBasis);
+  var incomeTax = code ? taxWithCode(taxBasis, code, 1, true, rates)
+    : cumulativeIncomeTax(taxBasis, 12, vals.region, rates);
   var ni = employeeNI(niBasis);
-  var loan = studentLoanRepayment(niBasis, vals.loanPlan);
+  var loan = studentLoanRepayment(niBasis, vals.loanPlan, 1, rates);
   var net = gross - incomeTax - ni - loan - pensionAmount;
   return { gross: gross, incomeTax: incomeTax, ni: ni, loan: loan, pension: pensionAmount, net: net };
 }
@@ -210,20 +197,11 @@ function summaryStats() {
   };
 }
 
-/* ============ Tax codes (2026/27 PAYE) ============ */
-// Bands on *taxable* pay (after the tax-free allowance), as HMRC's PAYE
-// tables use them. Scottish figures match the thresholds used above.
-var TAX_BANDS = {
-  ew: [{ top: 37700, rate: 0.20 }, { top: 125140, rate: 0.40 }, { top: Infinity, rate: 0.45 }],
-  scotland: [
-    { top: 3967, rate: 0.19 }, { top: 16956, rate: 0.20 }, { top: 31092, rate: 0.21 },
-    { top: 62430, rate: 0.42 }, { top: 125140, rate: 0.45 }, { top: Infinity, rate: 0.48 }
-  ]
-};
-var FLAT_RATE_CODES = {
-  ew: { BR: 0.20, D0: 0.40, D1: 0.45 },
-  scotland: { BR: 0.20, D0: 0.21, D1: 0.42, D2: 0.45, D3: 0.48 }
-};
+/* ============ Tax codes (PAYE) ============ */
+// Codes that tax all pay at one rate: which band's rate, counting from 0.
+// (Scotland's D3 came in with its sixth band, in 2024/25.)
+var FLAT_RATE_CODES = { ew: { BR: 0, D0: 1, D1: 2 }, scotland: { BR: 1, D0: 2, D1: 3, D2: 4, D3: 5 } };
+function flatRate(code, rates) { var b = rates[code.region]; return b[Math.min(code.flat, b.length - 1)].rate; }
 function fmtWhole(n) { return "£" + Math.round(n).toLocaleString("en-GB"); }
 
 // Returns null for a blank code, { valid: false, error } if it isn't one we
@@ -251,7 +229,7 @@ function describeTaxCode(code) {
   if (!code.valid) return code.error;
   var parts = [];
   if (code.noTax) parts.push("No tax taken from this pay");
-  else if (code.flat !== null) parts.push("All pay taxed at " + Math.round(code.flat * 100) + "%, no tax-free allowance (often a second job)");
+  else if (code.flat !== null) parts.push("All pay taxed at " + Math.round(flatRate(code, taxYearRates(LATEST_TAX_YEAR)) * 100) + "%, no tax-free allowance (often a second job)");
   else if (code.k) parts.push("K code: " + fmtWhole(-code.allowance) + " a year added to your taxable pay (e.g. benefits or tax owed). Tax can’t take more than half of any month’s pay");
   else if (code.allowance === 0) parts.push("No tax-free allowance");
   else parts.push("Tax-free allowance " + fmtWhole(code.allowance) + " a year");
@@ -261,17 +239,11 @@ function describeTaxCode(code) {
 }
 // Tax on `pay` using a tax code. `scale` is the share of the year the pay
 // covers (1 = a year, 1/12 = a month, n/12 = the year so far).
-function taxWithCode(pay, code, scale, capK) {
+function taxWithCode(pay, code, scale, capK, rates) {
   pay = Math.max(0, pay);
   if (code.noTax) return 0;
-  if (code.flat !== null) return pay * code.flat;
-  var taxable = Math.max(0, pay - code.allowance * scale);
-  var tax = 0, prev = 0, bands = TAX_BANDS[code.region];
-  for (var i = 0; i < bands.length && taxable > prev; i++) {
-    var top = bands[i].top * scale;
-    tax += (Math.min(taxable, top) - prev) * bands[i].rate;
-    prev = top;
-  }
+  if (code.flat !== null) return pay * flatRate(code, rates);
+  var tax = taxInBands(Math.max(0, pay - code.allowance * scale), rates[code.region], scale);
   // The "regulatory limit": a K code can't take more than half the pay.
   if (code.k && capK) tax = Math.min(tax, pay * 0.5);
   return tax;

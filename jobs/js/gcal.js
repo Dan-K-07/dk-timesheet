@@ -177,8 +177,12 @@ function gcalDesiredEvents() {
 }
 
 /* ---------- Sync ---------- */
+// Only once the account's jobs have arrived: just after logging in this
+// browser has none, and every event in the calendar would be deleted.
+function gcalReady() { return !!(state.user && rowSync.version(state.user.id)); }
 async function gcalSync() {
   if (!gcalOn()) return;
+  if (!gcalReady()) { gcalSetConf({ pending: true }); gcalPaint(); return; }
   if (gcal.busy) { gcal.again = true; return; }
   if (!gcalToken()) { gcalSetConf({ pending: true }); gcalPaint(); return; }
   gcal.busy = true; gcal.error = ""; gcalPaint();
@@ -194,6 +198,7 @@ async function gcalSync() {
       page = list.nextPageToken || "";
     } while (page);
 
+    if (!gcalReady()) throw new Error("logged out");
     var want = gcalDesiredEvents(), jobs = [];
     Object.keys(want).forEach(function (id) {
       var ev = want[id], ex = have[id];
@@ -246,7 +251,14 @@ document.addEventListener("click", function () {
   setTimeout(function () { gcal.asking = false; }, 10000);
   gcalRequestToken(false, gcalSync);
 }, true);
-window.addEventListener("load", function () { if (gcalOn()) { gcalSetConf({ pending: true }); if (gcalToken()) gcalSync(); } });
+window.addEventListener("load", function () { if (gcalOn()) gcalSetConf({ pending: true }); });
+(function () {
+  var plainStart = startSession;
+  startSession = async function (user) {
+    await plainStart(user);
+    if (gcalOn() && gcalConf().pending && gcalToken()) gcalSync();
+  };
+})();
 
 /* ---------- Settings card ---------- */
 function gcalSettingsCard() {
