@@ -110,7 +110,8 @@ function leaveYear(year) {
   var allow = leaveAllowance(year);
   var holAllowH = (num0(allow.days) + num0(allow.carry)) * dayH, bankAllow = num0(allow.bank);
   var entries = state.entries.filter(function (e) { return e.date; }).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-  var toilBefore = toilTotals(entries.filter(function (e) { return e.date < from; })).balance;
+  // TOIL brought in from earlier years: 0 unless carry-over is on in Settings.
+  var toilBefore = toilTotals(toilYearEntries(year, entries).filter(function (e) { return e.date < from; })).balance;
   var hol = { taken: 0, booked: 0 }, bank = { taken: 0, booked: 0 }, toil = { banked: 0, taken: 0 };
   var holLeft = holAllowH, bankLeft = bankAllow, toilBal = toilBefore, rows = [];
   entries.forEach(function (e) {
@@ -221,7 +222,7 @@ function renderLeave() {
     '</tbody></table></div></div>' +
     '<div class="section-title">Bank holidays ' + year + ' <span class="section-sub">England &amp; Wales</span></div>' +
     '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-bank-table"><thead><tr><th>Date</th><th>Bank holiday</th><th>You</th></tr></thead><tbody>' + bankRows + '</tbody></table></div></div>' +
-    '<p class="footnote">Holiday and bank holidays reset each 1 January; TOIL carries on from year to year. Half days count as half a day; anything else is shown in hours too. Booked = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
+    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Booked = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
 }
 
 function attachLeaveEvents() {

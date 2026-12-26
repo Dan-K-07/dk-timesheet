@@ -51,11 +51,18 @@ function exportXLSX() {
     ["Warehouse %", "On Site %", "Holiday %", "Sick %"],
     [Math.round(stats.breakdown["Warehouse"] * 1000) / 10, Math.round(stats.breakdown["On Site"] * 1000) / 10, Math.round(stats.breakdown["Holiday"] * 1000) / 10, Math.round(stats.breakdown["Sick"] * 1000) / 10],
     [],
-    ["TOIL Banked", "TOIL Taken", "TOIL Balance"],
-    (function () { var t = toilTotals(); return [Number(t.earned.toFixed(2)), Number(t.used.toFixed(2)), Number(t.balance.toFixed(2))]; })(),
-    [],
-    ["Month", "Hours Worked", "Pay"]
+    ["TOIL Banked", "TOIL Taken", "TOIL Balance"]
   ];
+  function toilRow(t) { return [Number(t.earned.toFixed(2)), Number(t.used.toFixed(2)), Number(t.balance.toFixed(2))]; }
+  if (toilCarriesOver()) summaryRows.push(toilRow(toilTotals()));
+  else {
+    // Each year stands on its own, so one line per year that has any TOIL.
+    summaryRows[summaryRows.length - 1].push("Year");
+    var toilYears = {};
+    state.entries.forEach(function (e) { if (e.date && (toilBanked(e) || toilUsed(e))) toilYears[e.date.slice(0, 4)] = true; });
+    Object.keys(toilYears).sort().forEach(function (y) { summaryRows.push(toilRow(toilTotals(toilYearEntries(y))).concat([Number(y)])); });
+  }
+  summaryRows.push([], ["Month", "Hours Worked", "Pay"]);
   stats.monthKeys.forEach(function (k) {
     summaryRows.push([monthLabel(k), Number(stats.byMonth[k].hours.toFixed(2)), Number(stats.byMonth[k].pay.toFixed(2))]);
   });

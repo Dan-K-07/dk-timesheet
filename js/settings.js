@@ -20,6 +20,7 @@ var DEFAULT_SETTINGS = {
   taxCode: "", // used by the Take-Home Pay calculator, e.g. "1257L"
   dailyHours: 8, // normal working day (hours worked); more than this on a work day is overtime
   overtimeMode: "day", // "day": add up all shifts on a date; "entry": each shift on its own
+  toilCarryOver: false, // true: TOIL left at the end of a year rolls into the next; false: each year starts at 0
   leaveYears: {}, // holiday allowance per year: { "2026": { days: 20, bank: 8, carry: 0 } }
   typeColors: {} // e.g. { "Warehouse": "#2c8c99" }; missing types use the theme colours
 };
@@ -135,6 +136,7 @@ function normalizeSettings(saved) {
   var dh = parseFloat(s.dailyHours);
   s.dailyHours = isNaN(dh) ? 8 : Math.max(0, Math.min(24, dh));
   if (s.overtimeMode !== "entry") s.overtimeMode = "day";
+  s.toilCarryOver = s.toilCarryOver === true;
   var ly = {};
   if (s.leaveYears && typeof s.leaveYears === "object" && !Array.isArray(s.leaveYears)) {
     Object.keys(s.leaveYears).forEach(function (k) {
@@ -256,7 +258,7 @@ function renderSettings() {
 }
 
 function renderToilSettings() {
-  var t = toilTotals();
+  var carry = toilCarriesOver(), year = todayIso().slice(0, 4), t = toilTotals(toilYearEntries(year));
   return '<div class="card calc-card settings-section">' +
     '<h3 class="settings-title">Overtime &amp; TOIL</h3>' +
     '<p class="settings-help">Hours worked over your normal day on a Warehouse or On Site day count as overtime. On a <b>Saturday, Sunday or bank holiday</b> every hour is overtime. A long shift past midnight (logged as e.g. Mon 15:00\u201300:00 and Tue 00:00\u201317:00) gets one normal day in total: the part that <b>carries on from the day before</b> is all overtime (spotted automatically, or tick it on the entry). On each entry with overtime you choose how many hours are paid and how many are banked as TOIL (hour for hour). Take TOIL with a <b>TOIL</b> day — it’s paid like a holiday and comes off your balance. Set this to 0 to stop tracking overtime.</p>' +
@@ -266,7 +268,11 @@ function renderToilSettings() {
       '<label class="settings-option"><input type="radio" name="overtimeMode" value="day"' + (overtimeMode() === "day" ? " checked" : "") + '> <span><b>Per day</b> \u2014 add up all shifts on the same date (a split day of 5 + 5 hrs is 2 hrs over an 8-hour day). The overtime goes on the day\u2019s last shift.</span></label>' +
       '<label class="settings-option"><input type="radio" name="overtimeMode" value="entry"' + (overtimeMode() === "entry" ? " checked" : "") + '> <span><b>Per entry</b> \u2014 each shift on its own.</span></label>' +
     '</div>' +
-    ((t.earned || t.used) ? '<p class="settings-help toil-balance-line">TOIL balance: <b>' + fmtToil(t.balance) + '</b> (' + fmtToil(t.earned) + ' banked, ' + fmtToil(t.used) + ' taken)</p>' : '') +
+    '<div class="settings-options toil-carry">' +
+      '<label class="settings-option"><input type="checkbox" id="toilCarryOver"' + (carry ? " checked" : "") + '> <span><b>Carry TOIL over between years</b> \u2014 ' +
+        'on: the balance on 31 December, over or under, rolls into the next year. Off: every year starts at 00:00 on 1 January. Your entries aren\u2019t changed either way.</span></label>' +
+    '</div>' +
+    ((t.earned || t.used) ? '<p class="settings-help toil-balance-line">TOIL balance' + (carry ? '' : ' for ' + year) + ': <b>' + fmtToil(t.balance) + '</b> (' + fmtToil(t.earned) + ' banked, ' + fmtToil(t.used) + ' taken)</p>' : '') +
   '</div>';
 }
 function fmtToil(n) { var v = Math.round(n * 100) / 100; return (v < 0 ? "\u2212" : "") + fmtHours(Math.abs(v)) + " hrs"; }
@@ -410,6 +416,11 @@ function attachCategoryEvents() {
 function attachSettingsEvents() {
   document.querySelectorAll('input[name="overtimeMode"]').forEach(function (r) {
     r.addEventListener("change", function () { saveSetting("overtimeMode", r.value); toast(r.value === "day" ? "Overtime is counted per day." : "Overtime is counted per entry."); render(); });
+  });
+  bindIf("toilCarryOver", "change", function (ev) {
+    saveSetting("toilCarryOver", ev.target.checked);
+    toast(ev.target.checked ? "TOIL carries over between years." : "TOIL starts at 00:00 each year.");
+    render();
   });
   bindIf("dailyHoursInput", "change", function (ev) {
     if (render.busy) return; // the box losing focus as the page redraws

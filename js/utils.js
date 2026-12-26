@@ -150,6 +150,14 @@ function toilTotals(entries) {
   (entries || state.entries).forEach(function (e) { earned += toilBanked(e); used += toilUsed(e); });
   return { earned: earned, used: used, balance: earned - used };
 }
+// Settings: does TOIL left on 31 December (or taken beyond what was banked) roll into the next year?
+function toilCarriesOver() { return !!(state.settings && state.settings.toilCarryOver === true); }
+// The entries that count towards the TOIL balance in a year: every entry if
+// TOIL carries over, otherwise only that year's (each 1 January starts at 0).
+function toilYearEntries(year, entries) {
+  entries = entries || state.entries;
+  return toilCarriesOver() ? entries : entries.filter(function (e) { return String(e.date || "").slice(0, 4) === String(year); });
+}
 
 // Hours shown as hh:mm: 8.5 -> "08:30", 0.5 -> "00:30", 3966.82 -> "3966:49".
 // (Hours are still stored as decimals, so pay and overtime maths don't change.)

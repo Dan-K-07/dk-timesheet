@@ -133,7 +133,38 @@ test("holiday comes off the year's days, bank holidays come off their own", () =
   const y = app.leaveYear(2026);
   assert.equal(y.holLeftH / 8, 18.5);
   assert.deepEqual([y.hol.taken / 8, y.hol.booked / 8, y.bankLeft], [1.5, 1, 7]);
-  assert.equal(y.toilBalance, 2.5); // carries on from the year before
+  assert.equal(y.toilBalance, 0); // 2025's 2.5 hours stay in 2025
+});
+// 2025 ends 2.5 hours up, 2026 ends 5.5 hours down (2.5 banked, 8 taken).
+const toilYears = (settings) => timesheet([shift("2025-06-10", "08:00", "19:00", { toilHrs: "2.5" }),
+  shift("2026-06-10", "08:00", "19:00", { toilHrs: "2.5" }), shift("2026-06-11", "", "", { type: "TOIL", breakHrs: "" })], settings);
+const toilByYear = (app) => [2025, 2026, 2027].map((y) => { const l = app.leaveYear(y); return [l.toilBefore, l.toilBalance]; });
+test("TOIL starts at 0 each year, whether the last one ended up or down", () => {
+  const app = toilYears();
+  assert.deepEqual(toilByYear(app), [[0, 2.5], [0, -5.5], [0, 0]]);
+  assert.equal(app.toilTotals(app.toilYearEntries(2026)).balance, -5.5);
+});
+test("with carry-over on in Settings, TOIL rolls from year to year", () => {
+  const app = toilYears({ toilCarryOver: true });
+  assert.deepEqual(toilByYear(app), [[0, 2.5], [2.5, -3], [-3, -3]]);
+  assert.equal(app.toilTotals(app.toilYearEntries(2026)).balance, -3);
+});
+test("TOIL carry-over is off until it's switched on, and is saved to the account", () => {
+  const app = timesheet([]);
+  assert.equal(app.normalizeSettings({}).toilCarryOver, false);
+  assert.equal(app.normalizeSettings({ toilCarryOver: true }).toilCarryOver, true);
+  assert.equal(app.settingsForSync().toilCarryOver, false);
+});
+test("the Excel export gives TOIL per year, or one total with carry-over on", () => {
+  const summary = (app) => {
+    const sheets = {};
+    app.XLSX = { utils: { book_new: () => ({}), aoa_to_sheet: (r) => r, book_append_sheet: (wb, s, name) => { sheets[name] = s; } }, write: () => "" };
+    app.offerDownload = () => {};
+    app.exportXLSX();
+    return plain(sheets.Summary).slice(8, 13);
+  };
+  assert.deepEqual(summary(toilYears()), [["TOIL Banked", "TOIL Taken", "TOIL Balance", "Year"], [2.5, 0, 2.5, 2025], [2.5, 8, -5.5, 2026], [], ["Month", "Hours Worked", "Pay"]]);
+  assert.deepEqual(summary(toilYears({ toilCarryOver: true })).slice(0, 4), [["TOIL Banked", "TOIL Taken", "TOIL Balance"], [5, 8, -3], [], ["Month", "Hours Worked", "Pay"]]);
 });
 
 /* ---- Summary and exports ---- */
