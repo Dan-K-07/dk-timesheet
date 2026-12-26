@@ -9,7 +9,7 @@ function render() {
     attachGateEvents();
     return;
   }
-  useDefaultSummaryRange();
+  updateSummaryRange();
   var body = state.tab === "summary" ? renderSummary() : state.tab === "docs" ? renderDocuments() : state.tab === "calc" ? renderPayCalc() : state.tab === "expenses" ? renderExpenses() : state.tab === "settings" ? renderSettings() : state.tab === "leave" ? renderLeave() : renderLog();
   var t = currentTab();
   // Swapping the page out blurs the focused box, which fires its change
@@ -421,15 +421,9 @@ function renderToilCards() {
 }
 
 function renderRangeBar() {
-  var today = new Date();
-  var presetValues = {
-    all: { from: "", to: "" },
-    year: thisYearRange(),
-    "3m": { from: isoDateFromParts(new Date(today.getFullYear(), today.getMonth() - 3, today.getDate())), to: "" },
-    month: { from: today.getFullYear() + "-" + pad2(today.getMonth() + 1) + "-01", to: "" }
-  };
   function isActive(name) {
-    return presetValues[name].from === state.summaryFrom && presetValues[name].to === state.summaryTo;
+    var range = summaryRange(name);
+    return range.from === state.summaryFrom && range.to === state.summaryTo;
   }
   // Clear goes back to This year, so it only shows for another range.
   var hasRange = !!(state.summaryFrom || state.summaryTo) && !isActive("year");
@@ -440,7 +434,7 @@ function renderRangeBar() {
     '<div class="log-toolbar" style="margin-bottom:18px;">' +
       '<div class="btn-row">' +
         presetBtn("year", "This year") +
-        presetBtn("3m", "Last 3 months") +
+        presetBtn("quarter", "Last quarter") +
         presetBtn("month", "This month") +
         presetBtn("all", "All time") +
       '</div>' +

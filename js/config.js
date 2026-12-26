@@ -66,7 +66,7 @@ var state = {
   theme: null,
   summaryFrom: "",
   summaryTo: "",
-  summaryPicked: false, // "year" once This year is pressed, true for any other range; until then Summary shows this year
+  summaryPicked: "", // Summary: the range button pressed, or "custom" for typed dates; "" shows this year
   authed: false,
   user: null,
   authChecking: true,

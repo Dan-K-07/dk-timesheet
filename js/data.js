@@ -56,16 +56,25 @@ function inSummaryRange(e) {
   if (state.summaryTo && e.date > state.summaryTo) return false;
   return true;
 }
-/* This year on the Summary page: 1 January to 31 December of the current year. */
-function thisYearRange() {
-  var year = todayIso().slice(0, 4);
-  return { from: year + "-01-01", to: year + "-12-31" };
+/* The date ranges behind the Summary page's buttons, both ends included. */
+function summaryRange(name) {
+  var p = isoParts(todayIso()), y = p[0], m = p[1];
+  function months(year, first, last) { // day 0 of the next month is the last day of this one
+    return { from: year + "-" + pad2(first) + "-01", to: year + "-" + pad2(last) + "-" + pad2(new Date(year, last, 0).getDate()) };
+  }
+  if (name === "all") return { from: "", to: "" };
+  if (name === "month") return months(y, m, m);
+  if (name === "quarter") { // the last complete one: Jan-Mar, Apr-Jun, Jul-Sep or Oct-Dec
+    var end = Math.floor((m - 1) / 3) * 3;
+    return end ? months(y, end - 2, end) : months(y - 1, 10, 12);
+  }
+  return months(y, 1, 12);
 }
 /* Summary shows this year until another range is picked. Worked out each time
-   the page is drawn, so it moves on by itself at New Year. */
-function useDefaultSummaryRange() {
-  if (state.summaryPicked && state.summaryPicked !== "year") return;
-  var range = thisYearRange();
+   the page is drawn, so a page left open moves on with the date. */
+function updateSummaryRange() {
+  if (state.summaryPicked === "custom") return;
+  var range = summaryRange(state.summaryPicked || "year");
   state.summaryFrom = range.from; state.summaryTo = range.to;
 }
 function summaryEntries() {
