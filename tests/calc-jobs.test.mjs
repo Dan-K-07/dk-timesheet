@@ -110,3 +110,38 @@ test("jobs still to do start with the next one, then no date, then the latest pa
   const groups = app.groupJobs([job("old", "2026-05-01"), job("later", "2027-02-01"), job("none"), job("on now", "2026-12-24", "2026-12-26"), job("recent", "2026-12-25"), job("next", "2026-12-31")]);
   assert.deepEqual(plain(groups).map((g) => [g.label, g.jobs.map((j) => j.id)]), [["Coming up", ["on now", "next", "later"]], ["No date yet", ["none"]], ["Earlier", ["recent", "old"]]]);
 });
+
+/* ---- Job titles with the venue ---- */
+test("job titles show the first line of the venue, once", () => {
+  const app = loadApp("jobs"), t = app.titleWithVenue;
+  assert.equal(t("Birthday Party", "Hollington House, Lombard Street, Guildford, GU8 6BH"), "Birthday Party - Hollington House");
+  assert.equal(t("Birthday Party", "\nThe Barn\nMade-up Lane"), "Birthday Party - The Barn");
+  assert.equal(t("Birthday Party", ""), "Birthday Party");
+  assert.equal(t("Birthday Party", undefined), "Birthday Party");
+  // Already typed in, whatever the capitals or punctuation.
+  assert.equal(t("Lasers - Arc Oxford", "ARC Oxford, Garsington Road"), "Lasers - Arc Oxford");
+  assert.equal(t("Flames - St Peters School", "St Peter's School"), "Flames - St Peters School");
+  assert.equal(t("Fireworks - Furley Park", "Furley Park Primary Academy, Ashford"), "Fireworks - Furley Park Primary Academy");
+  // Part of a word isn't the venue.
+  assert.equal(t("Marshall gig", "Hall"), "Marshall gig - Hall");
+  assert.equal(t("Party - New", "Newbury Racecourse"), "Party - New - Newbury Racecourse");
+  assert.equal(app.jobLabel({ ref: "J0001", title: "", venue: "The Barn" }), "J0001 · Untitled job - The Barn");
+});
+test("new invoices carry the full title; the job and invoices already made keep theirs", () => {
+  const app = jobs((d) => {
+    d.jobs.push(job("a", { title: "Party", venue: "The Barn, Made-up Lane", items: [item(1, 300)] }));
+    d.invoices.push(invoice("1", { jobId: "a", title: "Party", venue: "The Barn, Made-up Lane" }));
+  });
+  app.goNow = () => {};
+  app.createDocFromJob("a", "invoice");
+  const d = app.state.data;
+  assert.deepEqual([d.jobs[0].title, d.invoices[0].title, d.invoices[1].title], ["Party", "Party", "Party - The Barn"]);
+  assert.equal(app.invoiceTitle(d.invoices[0]), "Party - The Barn");
+});
+test("a journey described by its job follows the job's title; your own wording is left alone", () => {
+  const app = jobs((d) => d.jobs.push(job("a", { title: "Lasers", venue: "ARC Oxford, Oxford" })));
+  const desc = (text) => app.journeyDesc({ jobId: "a", desc: text });
+  assert.equal(desc("J0001 - Lasers"), "J0001 - Lasers - ARC Oxford");
+  assert.equal(desc("J0001 - Lasers - Arc Oxford"), "J0001 - Lasers - ARC Oxford");
+  assert.equal(desc("Get out"), "Get out");
+});

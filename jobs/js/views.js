@@ -373,7 +373,7 @@ function renderHomeResults() {
     return g.jobs.slice(0, 8 - shown).map(function (j) {
       shown++;
       return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
-        '<div class="lr-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
+        '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
         '<div class="lr-end"><div>' + (jobStartDate(j) ? fmtDate(jobStartDate(j)) : "No date") + '</div>' + statusTag(j.status) + '</div></div>';
     }).join("");
   }).join("");
@@ -434,7 +434,7 @@ function renderHome() {
   }).sort(function (a, b) { return jobEndDate(a) < jobEndDate(b) ? -1 : 1; });
   var actionHtml = action.length ? action.map(function (j) {
     return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
-      '<div class="lr-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + ' · ' + jobDateText(j) + '</div></div>' +
+      '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + ' · ' + jobDateText(j) + '</div></div>' +
       '<div class="lr-end"><div class="mono">' + money(jobUninvoiced(j).total) + '</div><div class="lr-sub">not invoiced</div></div></div>';
   }).join("") : '<div class="list-empty">Nothing waiting to be invoiced.</div>';
 
@@ -443,7 +443,7 @@ function renderHome() {
   var upHtml = upcoming.length ? upcoming.map(function (j) {
     var days = Math.round((new Date(jobStartDate(j) + "T12:00:00") - new Date(today + "T12:00:00")) / 86400000);
     return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
-      '<div class="lr-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
+      '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
       '<div class="lr-end"><div>' + fmtDate(jobStartDate(j)) + '</div><div class="lr-sub">' + (days <= 0 ? "On now" : days === 1 ? "Tomorrow" : days + " days away") + '</div></div></div>';
   }).join("") : '<div class="list-empty">No upcoming jobs.</div>';
 
@@ -498,7 +498,7 @@ var JOB_FILTERS = [
 ].concat(JOB_STATUSES.map(function (s) { return { key: s, label: s, test: function (j) { return j.status === s; } }; }));
 
 function jobMatches(j, text) {
-  return [j.title, j.venue, j.ref, j.po, clientName(j.clientId)].join(" ").toLowerCase().indexOf(text.trim().toLowerCase()) !== -1;
+  return [j.title, j.venue, jobTitle(j), j.ref, j.po, clientName(j.clientId)].join(" ").toLowerCase().indexOf(text.trim().toLowerCase()) !== -1;
 }
 // The next job first, then ones with no date yet, then past ones (latest first).
 function groupJobs(list) {
@@ -524,7 +524,7 @@ function renderJobs() {
   var row = function (j) {
     return '<tr class="link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
       '<td class="date-cell c-half">' + jobDateText(j) + '</td>' +
-      '<td class="c-main"><div class="lr-title">' + escapeHtml(j.title || "Untitled job") + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
+      '<td class="c-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
       '<td class="c-full c-last">' + escapeHtml(clientName(j.clientId)) + '</td>' +
       '<td class="c-half c-right">' + statusTag(j.status) + '</td>' +
       '<td class="num c-end">' + money(jobNet(j)) + '</td></tr>';
@@ -592,7 +592,7 @@ function renderJobPage(id) {
 
   var main = '<div class="card job-card">' +
       '<div class="form-grid">' +
-        field("Job title", bound("job", j.id, "title", j.title, { placeholder: "e.g. Fireworks - Ditton Manor…" }), "span-2") +
+        field("Job title", bound("job", j.id, "title", j.title, { placeholder: "e.g. Fireworks display…" }), "span-2") +
         field("Client", bound("job", j.id, "clientId", j.clientId, { type: "select", options: clientOptions(true), rerender: true })) +
         field("Status", bound("job", j.id, "status", j.status, { type: "select", options: JOB_STATUSES, rerender: true })) +
         field("Venue / location", '<div class="place-wrap">' + bound("job", j.id, "venue", j.venue, { placeholder: "Start typing a venue, address or postcode…", extra: ' autocomplete="off" data-place-lookup="1"' }) + '<div class="place-list"></div></div>', "span-2") +
@@ -642,7 +642,7 @@ function renderJobPage(id) {
       (miles.length ? miles.map(function (m) {
         var y = taxYearOf(m.date), value = mileageForYear(y).rows.filter(function (r) { return r.trip === m; })[0];
         var added = journeyOnItems(m) || m.invoiceId || m.billable;
-        return '<div class="journey"><div class="journey-top"><div><b>' + escapeHtml(m.desc || journeyDates(m)) + '</b>' +
+        return '<div class="journey"><div class="journey-top"><div><b>' + escapeHtml(journeyDesc(m) || journeyDates(m)) + '</b>' +
             '<div class="lr-sub">' + escapeHtml([m.from, m.to].filter(Boolean).join(" → ")) + '</div>' +
             '<div class="lr-sub">' + journeyDates(m) + ' · ' + tripMiles(m) + ' mi · ' + (m.trip === "return" ? "return" : "one way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</div></div>' +
             '<span class="mono">' + money(value ? value.value : 0) + '</span></div>' +
@@ -657,6 +657,6 @@ function renderJobPage(id) {
     '<div class="btn-row side-btns">' + btn("Duplicate job", "job-duplicate", { id: j.id, cls: "btn-sm" }) + btn("Delete job", "job-delete", { id: j.id, cls: "btn-sm btn-danger" }) + '</div>';
 
   return '<div class="page-head"><a class="back-link" href="#/jobs">← Jobs</a>' +
-      '<h1 class="page-title">' + escapeHtml(j.title || "Untitled job") + ' <span class="page-ref">' + escapeHtml(j.ref || "") + '</span></h1>' + statusTag(j.status) + '</div>' +
+      '<h1 class="page-title">' + '<span id="jobHeading">' + escapeHtml(jobTitle(j)) + '</span> <span class="page-ref">' + escapeHtml(j.ref || "") + '</span></h1>' + statusTag(j.status) + '</div>' +
     '<div class="job-layout"><div class="job-main">' + main + '</div><div class="job-side">' + side + '</div></div>';
 }

@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.15.0"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.16.0"; // bump this whenever you change the Jobs app
 var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
@@ -448,7 +448,7 @@ function conflictMessage(conflicts) {
   var names = [];
   conflicts.forEach(function (path) {
     var x = path[1] === "settings" ? null : path[2];
-    var name = x ? x.number || [x.ref, x.title].filter(Boolean).join(" ") || x.name || x.merchant || x.desc || "an item" : "Settings";
+    var name = x ? x.number || [x.ref, titleWithVenue(x.title, x.venue)].filter(Boolean).join(" ") || x.name || x.merchant || x.desc || "an item" : "Settings";
     if (names.indexOf(name) === -1) names.push(name);
   });
   return "Changed on both devices: " + names.slice(0, 3).join(", ") + (names.length > 3 ? " and " + (names.length - 3) + " more" : "") + ". The later change was kept \u2014 please check.";

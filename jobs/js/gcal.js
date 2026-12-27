@@ -144,7 +144,7 @@ function gcalDesiredEvents() {
   var out = {};
   state.data.jobs.forEach(function (j) {
     if (j.status === "Cancelled" || !GCAL_COLOURS[j.status]) return;
-    var title = (j.title || j.ref || "Untitled job") + (j.status === "Potential" || j.status === "Pencilled" ? " (" + j.status + ")" : "");
+    var title = titleWithVenue(j.title || j.ref || "Untitled job", j.venue) + (j.status === "Potential" || j.status === "Pencilled" ? " (" + j.status + ")" : "");
     (j.dates || []).forEach(function (d) {
       if (!d.start) return;
       var end = d.end && d.end >= d.start ? d.end : d.start;

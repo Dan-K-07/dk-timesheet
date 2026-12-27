@@ -72,7 +72,7 @@ function createDoc(jobs, kind, project) {
     id: uid("v"), kind: kind, number: nextDocNumber(kind), status: "draft",
     jobId: multi ? "" : j.id, clientId: client.id,
     client: { name: client.name, contact: clientContactName(client), address: client.address, email: client.email, supplierRef: client.supplierRef },
-    title: project ? project.name : j.title, venue: multi ? "" : j.venue,
+    title: project ? project.name : j.title ? jobTitle(j) : "", venue: multi ? "" : j.venue,
     jobDates: multi ? span : (jobDateText(j) === "No date" ? "" : jobDateText(j)),
     po: multi ? "" : j.po, summary: multi ? "" : j.summary, date: date,
     due: addDays(date, kind === "invoice" ? terms : (num(s.quoteValidDays) || 30)),
@@ -80,7 +80,7 @@ function createDoc(jobs, kind, project) {
   };
   if (multi) { d.jobIds = jobs.map(function (x) { return x.id; }); if (project) d.projectId = project.id; }
   jobs.forEach(function (job) {
-    var pre = multi ? (job.title || "Job") + (jobStartDate(job) ? " (" + fmtDate(jobStartDate(job)) + ")" : "") + ": " : "";
+    var pre = multi ? (job.title ? jobTitle(job) : "Job") + (jobStartDate(job) ? " (" + fmtDate(jobStartDate(job)) + ")" : "") + ": " : "";
     if (kind === "quote") {
       (job.items || []).forEach(function (it) { d.items.push({ id: uid("i"), desc: pre + it.desc, qty: num(it.qty), price: num(it.price) }); });
       return;
@@ -223,7 +223,7 @@ function previewJobImport(text) {
   });
   var nc = Object.keys(newClients).length;
   var sample = fresh.slice(0, 6).map(function (x) {
-    return '<tr><td>' + escapeHtml(x.ref) + '</td><td>' + escapeHtml(x.title) + '<div class="lr-sub">' + escapeHtml(x.client) + '</div></td><td class="nowrap">' + (x.start ? fmtDate(x.start) : "—") + '</td><td>' + escapeHtml(x.status) + '</td><td class="num">' + money(x.revenue) + '</td></tr>';
+    return '<tr><td>' + escapeHtml(x.ref) + '</td><td>' + escapeHtml(titleWithVenue(x.title, x.venue)) + '<div class="lr-sub">' + escapeHtml(x.client) + '</div></td><td class="nowrap">' + (x.start ? fmtDate(x.start) : "—") + '</td><td>' + escapeHtml(x.status) + '</td><td class="num">' + money(x.revenue) + '</td></tr>';
   }).join("");
   if (!fresh.length) { toast(dupes ? "Nothing new — all " + dupes + " jobs in that file are already here." : "No jobs found in that file."); return; }
   showModal({
@@ -376,12 +376,12 @@ function exportExpenses(y, r) {
 function exportMileage(y, r) {
   var rows = mileageForYear(y).rows.filter(function (x) { return !r || inRange(x.trip.date, r); });
   downloadCsv("mileage-" + taxYearLabel(y).replace("/", "-") + ".csv", ["Date", "From", "To", "Journey", "Miles", "Claim", "Job", "Note"],
-    rows.map(function (x) { var m = x.trip, j = jobById(m.jobId); return [m.date, m.from, m.to, m.trip === "return" ? "Return" : "One way", x.miles, x.value.toFixed(2), j ? jobLabel(j) : "", m.desc]; }));
+    rows.map(function (x) { var m = x.trip, j = jobById(m.jobId); return [m.date, m.from, m.to, m.trip === "return" ? "Return" : "One way", x.miles, x.value.toFixed(2), j ? jobLabel(j) : "", journeyDesc(m)]; }));
 }
 function exportIncome(r, y) {
   var list = incomeInRange(r).sort(function (a, b) { return (incomeDate(a) || "") < (incomeDate(b) || "") ? -1 : 1; });
   downloadCsv("income-" + taxYearLabel(y).replace("/", "-") + ".csv", ["Invoice", "Invoice date", "Paid date", "Client", "Job", "Net", "VAT", "Total"],
-    list.map(function (i) { var t = docTotals(i), sg = docSign(i); return [i.number, i.date, i.kind === "credit" ? incomeDate(i) || "" : i.paidDate || "", i.client.name, i.kind === "credit" ? "Credit note (" + ((byId(state.data.invoices, i.invoiceId) || {}).number || "") + ")" + (i.title ? " - " + i.title : "") : i.title, (sg * t.net).toFixed(2), (sg * t.vat).toFixed(2), (sg * t.gross).toFixed(2)]; }));
+    list.map(function (i) { var t = docTotals(i), sg = docSign(i); return [i.number, i.date, i.kind === "credit" ? incomeDate(i) || "" : i.paidDate || "", i.client.name, i.kind === "credit" ? "Credit note (" + ((byId(state.data.invoices, i.invoiceId) || {}).number || "") + ")" + (i.title ? " - " + titleWithVenue(i.title, i.venue) : "") : titleWithVenue(i.title, i.venue), (sg * t.net).toFixed(2), (sg * t.vat).toFixed(2), (sg * t.gross).toFixed(2)]; }));
 }
 function exportSummary(y, q) {
   var rep = buildReport(y, q);
@@ -437,6 +437,10 @@ function onBoundInput(el, final) {
   // Editing a line on an invoice that came from a job's charge changes that
   // charge on the job too, so the two always match.
   if (el.getAttribute("data-bind") === "doc-items" && target.src && target.src.type === "item" && /^(desc|qty|price)$/.test(f)) syncJobCharge(target, f, before);
+  // The page heading follows the title and venue as you type.
+  if (el.getAttribute("data-bind") === "job" && (f === "title" || f === "venue")) {
+    var head = document.getElementById("jobHeading"); if (head) head.textContent = jobTitle(target);
+  }
   // Keep totals on the job page up to date without redrawing as you type.
   if (el.getAttribute("data-bind") === "job-items") {
     var cell = document.querySelector('[data-line-total="' + target.id + '"]');
@@ -477,8 +481,9 @@ function catchUpJobCharges() {
           var desc = String(line.desc || "");
           if (multi) {
             // Project invoices put "Job name (date): " in front - take it off again.
-            var start = jobStartDate(j), pre = (j.title || "Job") + (start ? " (" + fmtDate(start) + ")" : "") + ": ";
-            desc = desc.indexOf(pre) === 0 ? desc.slice(pre.length) : it.desc; // can't tell where the prefix ends: leave the wording
+            var start = jobStartDate(j), after = (start ? " (" + fmtDate(start) + ")" : "") + ": ";
+            var pre = [(j.title || "Job") + after, jobTitle(j) + after].filter(function (p) { return desc.indexOf(p) === 0; })[0];
+            desc = pre ? desc.slice(pre.length) : it.desc; // can't tell where the prefix ends: leave the wording
           }
           var diff = it.desc !== desc || num(it.qty) !== num(line.qty) || num(it.price) !== num(line.price);
           if (!diff) return;
@@ -625,7 +630,7 @@ var ACTIONS = {
     var j = jobById(id);
     var docs = invoicesForJob(id).filter(function (d) { return d.status !== "draft" && d.status !== "void"; });
     if (docs.length) { alert("This job has issued quotes or invoices (" + docs.map(function (d) { return d.number; }).join(", ") + "). Set its status to Cancelled instead, so your records stay complete."); return; }
-    if (!confirm("Delete “" + (j.title || "this job") + "”? Linked expenses and mileage are kept but unlinked.")) return;
+    if (!confirm("Delete “" + (j.title ? jobTitle(j) : "this job") + "”? Linked expenses and mileage are kept but unlinked.")) return;
     state.data.invoices = state.data.invoices.filter(function (d) {
       if (d.jobId === id) { releaseDocSources(d); return false; }
       if (d.jobIds) d.jobIds = d.jobIds.filter(function (x) { return x !== id; });
