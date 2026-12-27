@@ -208,7 +208,7 @@ function mileageChargeRate(dateIso) {
 function openJourney(m, jobId) {
   var s = state.data.settings, editing = !!m, j = jobById(m ? m.jobId : jobId);
   m = m || { date: j && jobStartDate(j) || todayIso(), jobId: jobId || "", from: s.homeAddress || "", to: j ? j.venue || "" : "", trip: "return", trips: 1,
-    desc: j ? [j.ref, j.title].filter(Boolean).join(" - ") : "" };
+    desc: j ? journeyJobText(j) : "" };
   var jobOpts = jobOptions("No job selected").map(function (o) { return '<option value="' + attr(o.value) + '"' + (o.value === (m.jobId || "") ? " selected" : "") + '>' + escapeHtml(o.label) + '</option>'; }).join("");
   var ret = m.trip !== "single";
   showModal({
@@ -218,7 +218,7 @@ function openJourney(m, jobId) {
       '<div class="j-grid3">' +
         field("Date", '<input type="date" class="field-input" id="jDate" value="' + attr(m.date) + '">') +
         field("End date", '<input type="date" class="field-input" id="jEnd" value="' + attr(m.endDate || m.date) + '">') +
-        field("Description", '<input class="field-input" id="jDesc" value="' + attr(m.desc) + '" placeholder="e.g. Get out…">') +
+        field("Description", '<input class="field-input" id="jDesc" value="' + attr(journeyDesc(m)) + '" placeholder="e.g. Get out…">') +
       '</div>' +
       '<div class="j-grid2">' +
         field("Start location", '<div class="place-wrap"><input class="field-input" id="jFrom" autocomplete="off" value="' + attr(m.from) + '" placeholder="Postcode or place…"><div class="place-list" id="jFromList"></div></div>') +
@@ -312,7 +312,7 @@ function wireJourneyForm(autoCalc) {
     var j = jobById(this.value); if (!j) return;
     if (!$("jTo").value) { $("jTo").value = j.venue || ""; calc(false); }
     if (jobStartDate(j)) { $("jDate").value = jobStartDate(j); $("jEnd").value = jobEndDate(j) || jobStartDate(j); }
-    if (!$("jDesc").value) $("jDesc").value = [j.ref, j.title].filter(Boolean).join(" - ");
+    if (!$("jDesc").value) $("jDesc").value = journeyJobText(j);
     total();
   });
   total();

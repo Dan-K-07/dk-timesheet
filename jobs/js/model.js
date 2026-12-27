@@ -45,7 +45,32 @@ function yearsWithData() {
 /* ---------- Lookups ---------- */
 function clientName(id) { var c = byId(state.data.clients, id); return c ? c.name : "No client"; }
 function jobById(id) { return byId(state.data.jobs, id); }
-function jobLabel(j) { return j ? (j.ref ? j.ref + " · " : "") + (j.title || "Untitled job") : ""; }
+// Job titles are shown as "Title - first line of venue". Only the display is
+// joined up: the saved title stays as typed, so use j.title for the title box,
+// the jobs CSV and anything that gets matched or saved back.
+function plainWords(s) { return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
+function titleWithVenue(title, venue) {
+  title = String(title || "").trim();
+  var place = String(venue || "").split(/[,\r\n]/).map(function (x) { return x.trim(); }).filter(Boolean)[0] || "";
+  var words = plainWords(place);
+  if (!title || !words) return title;
+  // Venue already typed into the title: don't show it twice.
+  if ((" " + plainWords(title) + " ").indexOf(" " + words + " ") !== -1) return title;
+  // Part of it typed on the end ("Fireworks - Furley Park" at Furley Park Primary Academy): show it in full.
+  var end = title.match(/^(.*\S)\s+[-–—]\s+(.+)$/), typed = end ? plainWords(end[2]) : "";
+  if (typed && (words + " ").indexOf(typed + " ") === 0) title = end[1];
+  return title + " - " + place;
+}
+function jobTitle(j) { return titleWithVenue(j.title || "Untitled job", j.venue); }
+function jobLabel(j) { return j ? (j.ref ? j.ref + " · " : "") + jobTitle(j) : ""; }
+// A journey's description starts as the job's ref and title. While it still is,
+// show it the same way as the job.
+function journeyJobText(j) { return [j.ref, j.title && jobTitle(j)].filter(Boolean).join(" - "); }
+function journeyIsJobText(m, j) {
+  var d = plainWords(m.desc);
+  return !!j && (d === plainWords(journeyJobText(j)) || d === plainWords([j.ref, j.title].filter(Boolean).join(" - ")));
+}
+function journeyDesc(m) { var j = jobById(m.jobId); return m.desc && journeyIsJobText(m, j) ? journeyJobText(j) : m.desc || ""; }
 function jobStartDate(j) {
   var ds = (j.dates || []).map(function (d) { return d.start; }).filter(Boolean).sort();
   return ds[0] || "";
@@ -186,7 +211,7 @@ function clientStatement(clientId, from, to) {
 // on the invoice, e.g. a project's name), else just "Invoice".
 function invoiceTitle(i) {
   var j = i.jobId ? jobById(i.jobId) : null;
-  return (j && j.title) || i.title || "Invoice";
+  return (j && j.title && jobTitle(j)) || titleWithVenue(i.title, i.venue) || "Invoice";
 }
 function statementPeriod(st) {
   if (st.from && st.to) return fmtDate(st.from) + " to " + fmtDate(st.to);

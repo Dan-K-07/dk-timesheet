@@ -110,7 +110,7 @@ function renderProjects(c) {
     var body = !open ? "" : '<div class="project-body">' + (jobs.length ? jobs.map(function (j) {
         var other = j.projectId && j.projectId !== p.id ? projectById(j.projectId) : null;
         return '<label class="project-job"><input type="checkbox" data-project-job="' + attr(j.id) + '" data-id="' + attr(p.id) + '"' + (j.projectId === p.id ? " checked" : "") + '>' +
-          '<span class="pj-title">' + escapeHtml(j.title || "Untitled job") + '</span><span class="lr-sub">· ' + jobDateText(j) + '</span><span class="pj-ref">#' + escapeHtml(j.ref || "") + '</span>' +
+          '<span class="pj-title">' + escapeHtml(jobTitle(j)) + '</span><span class="lr-sub">· ' + jobDateText(j) + '</span><span class="pj-ref">#' + escapeHtml(j.ref || "") + '</span>' +
           (other ? '<span class="mini-tag">in ' + escapeHtml(other.name) + '</span>' : "") + '</label>';
       }).join("") : '<div class="lr-sub">This client has no jobs yet.</div>') +
       '<div class="project-actions">' + btn("Create Invoice for Project" + (toBill ? " · " + money(toBill) : ""), "project-invoice", { id: p.id, cls: "btn-good", disabled: !mine.length || toBill <= 0 }) +
@@ -141,7 +141,7 @@ function renderClientHistory(c) {
     var i = r.inv;
     switch (key) {
       case "ref": return r.job.ref || "";
-      case "job": return (r.job.title || "").toLowerCase();
+      case "job": return (r.job.title ? jobTitle(r.job) : "").toLowerCase();
       case "invoice": return i ? i.number : "";
       case "invDate": return i ? i.date || "" : "";
       case "due": return i ? i.due || "" : "";
@@ -161,7 +161,7 @@ function renderClientHistory(c) {
       : '<span class="tag ' + (j.status === "Cancelled" ? "st-cancelled" : "ds-draft") + '">' + (j.status === "Cancelled" ? "Cancelled" : "Not invoiced") + '</span>';
     return '<tr>' +
       '<td class="c-main"><a class="ref-link" href="#/jobs/' + encodeURIComponent(j.id) + '">' + escapeHtml(j.ref || "—") + '</a></td>' +
-      '<td class="hist-job c-full">' + escapeHtml(j.title || "Untitled job") + (j.projectId && projectById(j.projectId) ? '<div class="lr-sub">' + escapeHtml(projectById(j.projectId).name) + '</div>' : "") + '</td>' +
+      '<td class="hist-job c-full">' + escapeHtml(jobTitle(j)) + (j.projectId && projectById(j.projectId) ? '<div class="lr-sub">' + escapeHtml(projectById(j.projectId).name) + '</div>' : "") + '</td>' +
       '<td class="date-cell c-half" data-label="Job date">' + (jobStartDate(j) ? fmtDate(jobStartDate(j)) : "—") + '</td>' +
       '<td class="c-half" data-label="Invoice">' + (i ? '<a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' : "—") + '</td>' +
       '<td class="date-cell c-half" data-label="Inv date">' + (i ? histDate(i, "date") : "—") + '</td>' +
@@ -274,7 +274,7 @@ function renderInvoices() {
     else if (jobs.length === 1) act += btn("Job", "open-job", { id: jobs[0].id, cls: "btn-sm" });
     return '<tr>' +
       '<td class="c-main"><a class="ref-link" href="#/doc/' + encodeURIComponent(i.id) + '">' + escapeHtml(i.number) + '</a>' + (isInv ? "" : '<div class="lr-sub">' + (isCr ? "Credit note" : "Quote") + '</div>') + '</td>' +
-      '<td class="c-full"><div class="inv-title">' + escapeHtml(i.title || (jobs[0] && jobs[0].title) || "—") + '</div><div class="inv-client">' + escapeHtml(i.client.name || "") + '</div>' +
+      '<td class="c-full"><div class="inv-title">' + escapeHtml(titleWithVenue(i.title, i.venue) || (jobs[0] && jobs[0].title && jobTitle(jobs[0])) || "—") + '</div><div class="inv-client">' + escapeHtml(i.client.name || "") + '</div>' +
         '<div class="lr-sub">' + fmtDate(i.date) + (isCr ? (against ? " · against " + escapeHtml(against.number) : "") + (i.refundDate ? " · refunded " + fmtDate(i.refundDate) : "")
           : (isInv && i.status !== "paid" && i.status !== "void" && !isCredited(i) ? " · due " + fmtDate(i.due) : "") + (i.status === "paid" && i.paidDate ? " · paid " + fmtDate(i.paidDate) : "")) + '</div></td>' +
       '<td class="c-full"><span class="tag ' + cls + '">' + escapeHtml(invoiceStatusText(i)) + '</span></td>' +
@@ -337,7 +337,7 @@ function renderDocPage(id) {
       '<div class="btn-row items-actions">' + btn("＋ Add line", "doc-item-add", { id: d.id, cls: "btn-sm" }) + '</div></div>';
   }
 
-  var back = job ? ["#/jobs/" + encodeURIComponent(job.id), job.title || "Job"] : proj ? ["#/clients/" + encodeURIComponent(proj.clientId), proj.name] : ["#/invoices", "Quotes & Invoices"];
+  var back = job ? ["#/jobs/" + encodeURIComponent(job.id), job.title ? jobTitle(job) : "Job"] : proj ? ["#/clients/" + encodeURIComponent(proj.clientId), proj.name] : ["#/invoices", "Quotes & Invoices"];
   // Sent / paid invoices: the dates can still be changed.
   if (!draft && d.status !== "void") {
     editor = '<div class="card job-card no-print dates-card"><div class="settings-title">Dates</div><div class="form-grid">' +

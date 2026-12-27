@@ -73,7 +73,7 @@ function renderCalendar() {
         var c = CAL_STATUS_CLASS[e.job.status] || "st-potential";
         return '<a class="mc-chip ' + c + '" href="#/jobs/' + encodeURIComponent(e.job.id) + '" title="' + attr(jobLabel(e.job) + " · " + calTime(e.date)) + '">' +
           (e.date.allDay ? "" : '<span class="mc-time">' + escapeHtml(e.date.startTime || "") + '</span>') +
-          escapeHtml(e.job.title || e.job.ref || "Untitled job") + '</a>' +
+          escapeHtml(titleWithVenue(e.job.title || e.job.ref || "Untitled job", e.job.venue)) + '</a>' +
           '<span class="mc-dot ' + c + '"></span>';
       }).join("") + '</div>';
   }

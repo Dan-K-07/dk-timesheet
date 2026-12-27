@@ -17,7 +17,7 @@ function renderExpenses() {
     if (cat && e.category !== cat) return false;
     if (!q) return true;
     var j = jobById(e.jobId);
-    return [e.merchant, e.desc, e.notes, e.category, j && j.title, j && j.ref].join(" ").toLowerCase().indexOf(q) !== -1;
+    return [e.merchant, e.desc, e.notes, e.category, j && j.title, j && j.ref, j && jobTitle(j)].join(" ").toLowerCase().indexOf(q) !== -1;
   };
   var yearList = d.expenses.filter(function (e) { return inTaxYear(e.date, cur); });
   var total = round2(yearList.reduce(function (s, e) { return s + num(e.amount); }, 0));
@@ -70,7 +70,7 @@ function renderExpenses() {
         '<td class="exp-merchant c-main">' + escapeHtml(e.merchant || "—") + (e.subId ? '<div class="lr-sub">' + icon("refresh") + ' subscription</div>' : "") + '</td>' +
         '<td class="exp-desc c-full">' + escapeHtml(e.desc || "") + (e.notes ? '<div class="lr-sub">' + escapeHtml(e.notes) + '</div>' : "") + '</td>' +
         '<td class="c-half" data-label="Category"><span class="tag cat-pill">' + escapeHtml(e.category || "") + '</span></td>' +
-        '<td class="c-half" data-label="Job">' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(job.ref || job.title) + '</a>' : '<span class="lr-sub">—</span>') + '</td>' +
+        '<td class="c-half" data-label="Job">' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(job.ref || jobTitle(job)) + '</a>' : '<span class="lr-sub">—</span>') + '</td>' +
         '<td class="num c-end"><b>' + money(e.amount) + '</b>' + (vatOn() && num(e.vat) ? '<div class="lr-sub">VAT ' + money(e.vat) + '</div>' : "") +
           (e.receiptPath || e.receiptUrl ? '<div><button class="link-add rcpt-link" data-action="exp-receipt" data-id="' + attr(e.id) + '">' + icon("file") + ' Receipt</button></div>' : '<div class="lr-sub no-rcpt">no receipt</div>') + '</td>' +
         '<td class="c-half" data-label="Invoice">' + inv + '</td>' +
@@ -105,7 +105,7 @@ function renderMileage() {
       var m = r.trip, job = jobById(m.jobId);
       return '<tr><td class="date-cell c-full">' + journeyDates(m) + '</td>' +
         '<td class="c-main">' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(jobLabel(job)) + '</a>' : "") +
-          (m.desc && (!job || m.desc !== [job.ref, job.title].filter(Boolean).join(" - ")) ? '<div class="' + (job ? "lr-sub" : "") + '">' + escapeHtml(m.desc) + '</div>' : (job ? "" : '<span class="lr-sub">No job</span>')) + '</td>' +
+          (m.desc && !journeyIsJobText(m, job) ? '<div class="' + (job ? "lr-sub" : "") + '">' + escapeHtml(m.desc) + '</div>' : (job ? "" : '<span class="lr-sub">No job</span>')) + '</td>' +
         '<td class="route-cell c-full">' + escapeHtml(m.from || "?") + ' <span class="arrow">→</span> ' + escapeHtml(m.to || "?") + '</td>' +
         '<td data-label="Leg"><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
         '<td class="num mile-num" data-label="Miles">' + r.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(r.value) + '</td>' +
