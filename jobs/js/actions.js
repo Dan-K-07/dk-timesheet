@@ -69,7 +69,7 @@ function createDoc(jobs, kind, project) {
   var date = kind === "invoice" && ends.length ? ends[ends.length - 1] : todayIso();
   var span = !starts.length ? "" : starts[0] === ends[ends.length - 1] ? fmtDate(starts[0]) : fmtDate(starts[0]) + " → " + fmtDate(ends[ends.length - 1]);
   var d = {
-    id: uid("v"), kind: kind, number: nextDocNumber(kind), status: "draft",
+    id: uid("v"), kind: kind, number: nextDocNumber(kind, j), status: "draft",
     jobId: multi ? "" : j.id, clientId: client.id,
     client: { name: client.name, contact: clientContactName(client), address: client.address, email: client.email, supplierRef: client.supplierRef },
     title: project ? project.name : j.title ? jobTitle(j) : "", venue: multi ? "" : j.venue,
@@ -203,12 +203,12 @@ function previewJobImport(text) {
   var C = { ref: col(["ref id", "ref", "id"]), client: col(["client", "client name"]), title: col(["project description", "project", "title", "description", "job"]),
     venue: col(["location", "venue"]), start: col(["start date", "start", "date"]), end: col(["end date", "end"]), status: col(["status"]), revenue: col(["revenue", "value", "total", "amount"]) };
   if (C.title === -1 && C.ref === -1) { toast("This doesn't look like a jobs CSV — it needs columns like Ref ID, Client, Project Description."); return; }
-  var have = {}; state.data.jobs.forEach(function (j) { if (j.ref) have[String(j.ref).trim().toLowerCase()] = true; });
+  var have = {}; state.data.jobs.forEach(function (j) { if (j.ref) have[tidyJobRef(j.ref).toLowerCase()] = true; });
   var clientsByName = {}; state.data.clients.forEach(function (c) { clientsByName[(c.name || "").trim().toLowerCase()] = c; });
   var get = function (r, k) { return k === -1 ? "" : String(r[k] || "").trim(); };
   var fresh = [], dupes = 0, newClients = {}, badDates = 0, sciRefs = 0;
   rows.slice(1).forEach(function (r) {
-    var ref = get(r, C.ref), key = ref.toLowerCase();
+    var ref = tidyJobRef(get(r, C.ref)), key = ref.toLowerCase();
     if (key && have[key]) { dupes++; return; }
     if (key) have[key] = true;
     if (/^\d(\.\d+)?e\+\d+$/i.test(ref)) sciRefs++;
@@ -266,7 +266,7 @@ function previewExpenseImport(text) {
   var have = {}; state.data.expenses.forEach(function (e) { have[expenseKey(e.date, e.amount, e.merchant, (e.desc || "") + "|" + (e.notes || ""))] = true; });
   var cats = state.data.settings.expenseCategories, newCats = {};
   var findCat = function (c) { for (var i = 0; i < cats.length; i++) if (cats[i].name.toLowerCase() === c.toLowerCase()) return cats[i].name; return null; };
-  var findJob = function (t) { t = t.toLowerCase(); return state.data.jobs.filter(function (j) { return t && ((j.ref || "").toLowerCase() === t || (j.title || "").toLowerCase() === t); })[0]; };
+  var findJob = function (t) { t = t.toLowerCase(); return state.data.jobs.filter(function (j) { return t && (tidyJobRef(j.ref).toLowerCase() === tidyJobRef(t).toLowerCase() || (j.title || "").toLowerCase() === t); })[0]; };
   var fresh = [], dupes = 0, bad = 0, foreign = 0, receipts = 0;
   rows.slice(1).forEach(function (r) {
     var date = csvDate(get(r, C.date)), amount = round2(num(get(r, C.amount).replace(/[£,\s]/g, "")));
@@ -714,7 +714,7 @@ var ACTIONS = {
     var inv = byId(state.data.invoices, id);
     if (!inv || creditableLeft(inv) <= 0) { toast("This invoice has already been credited in full."); return; }
     var c = {
-      id: uid("v"), kind: "credit", number: nextDocNumber("credit"), status: "draft", invoiceId: inv.id,
+      id: uid("v"), kind: "credit", number: nextDocNumber("credit", docJobs(inv)[0]), status: "draft", invoiceId: inv.id,
       clientId: inv.clientId, client: JSON.parse(JSON.stringify(inv.client || {})),
       title: inv.title || "", venue: inv.venue || "", jobDates: inv.jobDates || "", jobId: inv.jobId || "",
       date: todayIso(), summary: "", terms: "", vatRate: num(inv.vatRate), settle: "balance",
@@ -785,7 +785,7 @@ var ACTIONS = {
     if (q.jobId && jobById(q.jobId)) { if (q.status === "draft" || q.status === "sent") q.status = "accepted"; createDocFromJob(q.jobId, "invoice"); return; }
     var s = state.data.settings, date = todayIso();
     var d = JSON.parse(JSON.stringify(q));
-    d.id = uid("v"); d.kind = "invoice"; d.number = nextDocNumber("invoice"); d.status = "draft"; d.date = date;
+    d.id = uid("v"); d.kind = "invoice"; d.number = nextDocNumber("invoice", docJobs(q)[0]); d.status = "draft"; d.date = date;
     d.due = addDays(date, num(d.termsDays) || num(s.paymentTerms) || 30);
     d.items.forEach(function (i) { i.id = uid("i"); delete i.src; });
     if (!d.terms) d.terms = s.termsText;
@@ -813,9 +813,11 @@ var ACTIONS = {
     if (!confirm("Delete draft " + d.number + "?")) return;
     releaseDocSources(d);
     state.data.invoices = state.data.invoices.filter(function (x) { return x.id !== id; });
-    // Give the number back if it was the last one issued.
-    var s = state.data.settings, key = docNumberKey(d.kind), prefix = docNumberPrefix(d.kind);
-    if (d.number === prefix + String(num(s[key]) - 1).padStart(4, "0")) s[key] = num(s[key]) - 1;
+    var s = state.data.settings, key = docNumberKey(d.kind), format = docNumberFormat(d.kind), last = num(s[key]) - 1;
+    // Already sent once ("Edit again", then deleted): the client has that number, so it's never used again.
+    if (d.sentDate) s.retiredNumbers = (s.retiredNumbers || []).concat(d.number);
+    // Otherwise give a running number back if it was the last one issued.
+    else if (/\{no\}/i.test(format) && d.number === fillDocNumber(format, (docJobs(d)[0] || {}).ref || "0000", "", last)) s[key] = last;
     save(); history.length > 1 ? history.back() : go("invoices");
   },
   "doc-terms-template": function (id) {

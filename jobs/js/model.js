@@ -321,19 +321,65 @@ function buildReport(y, quarterKey) {
 
 /* ---------- Numbering ---------- */
 function docNumberKey(kind) { return kind === "quote" ? "nextQuoteNo" : kind === "credit" ? "nextCreditNo" : "nextInvoiceNo"; }
-function docNumberPrefix(kind) { var s = state.data.settings; return kind === "quote" ? s.quotePrefix : kind === "credit" ? (s.creditPrefix || "CN-") : s.invoicePrefix; }
-function nextDocNumber(kind) {
+/* The layout for a document's number, from Settings. It can use:
+     {jobno}  the job's number
+     {ver}    1 for the job's first document of that kind, then 2, 3...
+     {no}     the running number
+   Until a layout is typed in, it's the old prefix and running number. */
+function docNumberFormat(kind) {
   var s = state.data.settings;
-  var key = docNumberKey(kind), prefix = docNumberPrefix(kind);
-  var n = Math.max(1, parseInt(s[key], 10) || 1);
+  var own = kind === "quote" ? s.quoteFormat : kind === "credit" ? s.creditFormat : s.invoiceFormat;
+  var prefix = kind === "quote" ? s.quotePrefix : kind === "credit" ? (s.creditPrefix || "CN-") : s.invoicePrefix;
+  return String(own || "").trim() || (prefix || "") + "{no}";
+}
+function fourDigits(n) { return String(n).padStart(4, "0"); }
+function fillDocNumber(format, jobNo, ver, no) {
+  return format.replace(/\{(jobno|ver|no)\}/gi, function (all, unit) {
+    unit = unit.toLowerCase();
+    return unit === "jobno" ? jobNo : unit === "ver" ? String(ver) : fourDigits(no);
+  });
+}
+// The next free number for a document, and where the running number got to.
+// A document covering several jobs goes by its first job; one with no job
+// uses 0000, which is never a real job.
+function workOutDocNumber(kind, job) {
+  var format = docNumberFormat(kind), s = state.data.settings;
+  var hasVer = /\{ver\}/i.test(format), hasNo = /\{no\}/i.test(format);
+  var n = Math.max(1, parseInt(s[docNumberKey(kind)], 10) || 1), jobNo = (job && job.ref) || "0000";
   // Never reuse a number that's already been issued.
   var used = {};
   state.data.invoices.forEach(function (i) { used[i.number] = true; });
-  while (used[prefix + String(n).padStart(4, "0")]) n++;
-  s[key] = n + 1;
-  return prefix + String(n).padStart(4, "0");
+  (s.retiredNumbers || []).forEach(function (x) { used[x] = true; });
+  var ver = 1 + state.data.invoices.filter(function (i) {
+    var first = docJobs(i)[0];
+    return i.kind === kind && (job ? first === job : !first);
+  }).length;
+  var number = fillDocNumber(format, jobNo, ver, n), extra = 2;
+  while (used[number]) {
+    if (hasNo) n++; else if (hasVer) ver++;
+    number = fillDocNumber(format, jobNo, ver, n) + (hasNo || hasVer ? "" : "-" + extra++);
+  }
+  return { number: number, next: hasNo ? n + 1 : null };
 }
-function jobRefNo(ref) { var m = /^J(\d+)$/i.exec(String(ref || "").trim()); return m ? parseInt(m[1], 10) : 0; }
+function nextDocNumber(kind, job) {
+  var r = workOutDocNumber(kind, job);
+  if (r.next) state.data.settings[docNumberKey(kind)] = r.next;
+  return r.number;
+}
+// Shown in Settings: what the layout gives for the latest job.
+function docNumberExample(kind) {
+  var top = null;
+  state.data.jobs.forEach(function (j) { if (jobRefNo(j.ref) && (!top || jobRefNo(j.ref) > jobRefNo(top.ref))) top = j; });
+  return workOutDocNumber(kind, top || { ref: "0001" }).number;
+}
+// Job numbers are four digits: 0034. They used to start with a J, so J0034
+// (an old export, or a device that hasn't updated yet) is the same number.
+function tidyJobRef(ref) {
+  ref = String(ref || "").trim();
+  var m = /^J(\d+)$/i.exec(ref) || /^(\d{1,4})$/.exec(ref); // Excel turns 0034 into 34
+  return m ? m[1].padStart(4, "0") : ref;
+}
+function jobRefNo(ref) { var m = /^(?:J(\d+)|(\d{4}))$/i.exec(String(ref || "").trim()); return m ? parseInt(m[1] || m[2], 10) : 0; }
 // Next job number: never one that's already on a job (imported jobs keep
 // their old numbers, so the counter alone isn't enough).
 function nextJobRef() {
@@ -343,7 +389,7 @@ function nextJobRef() {
   var n = Math.max(1, parseInt(s.nextJobNo, 10) || 1, top + 1);
   while (used[n]) n++;
   s.nextJobNo = n + 1;
-  return "J" + String(n).padStart(4, "0");
+  return fourDigits(n);
 }
 
 /* ---------- Status helpers ---------- */

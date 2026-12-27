@@ -145,3 +145,59 @@ test("a journey described by its job follows the job's title; your own wording i
   assert.equal(desc("J0001 - Lasers - Arc Oxford"), "J0001 - Lasers - ARC Oxford");
   assert.equal(desc("Get out"), "Get out");
 });
+
+/* ---- Document and job numbers ---- */
+const numbered = (id, number, more) => invoice(id, Object.assign({ number }, more));
+test("without a layout, documents keep the prefix and running number", () => {
+  const app = jobs((d, s) => { d.jobs.push(job("a", { ref: "0034" })); s.nextInvoiceNo = 7; });
+  const j = app.state.data.jobs[0];
+  assert.equal(app.nextDocNumber("invoice", j), "INV-0007");
+  assert.equal(app.nextDocNumber("invoice", j), "INV-0008");
+  assert.equal(app.nextDocNumber("quote", j), "QUO-0001");
+});
+test("{jobno} and {ver} count versions per job and per kind of document", () => {
+  const app = jobs((d, s) => {
+    Object.assign(s, { invoiceFormat: "IN-{jobno}-{ver}", quoteFormat: "QU-{JobNo}-{Ver}", nextInvoiceNo: 7 });
+    d.jobs.push(job("a", { ref: "0034" }), job("b", { ref: "0035" }));
+    d.invoices.push(numbered("1", "IN-0034-1", { jobId: "a", status: "void" }));
+  });
+  const [a, b] = app.state.data.jobs;
+  assert.equal(app.nextDocNumber("invoice", a), "IN-0034-2"); // a void one still counts
+  assert.equal(app.nextDocNumber("invoice", b), "IN-0035-1");
+  assert.equal(app.nextDocNumber("quote", a), "QU-0034-1");
+  assert.equal(app.nextDocNumber("invoice", null), "IN-0000-1");
+  assert.equal(app.state.data.settings.nextInvoiceNo, 7); // running number untouched
+});
+test("a number is never repeated: several jobs, retired numbers, or a layout without a version", () => {
+  const app = jobs((d, s) => {
+    Object.assign(s, { invoiceFormat: "IN-{jobno}-{ver}", creditFormat: "CN-{jobno}", retiredNumbers: ["IN-0034-2"] });
+    d.jobs.push(job("a", { ref: "0034" }), job("b", { ref: "0035" }));
+    d.invoices.push(numbered("1", "IN-0034-1", { jobIds: ["a", "b"] }), numbered("2", "CN-0034", { kind: "credit", jobId: "a" }), numbered("3", "IN-0035-1", { jobId: "a", kind: "quote" }));
+  });
+  const [a, b] = app.state.data.jobs;
+  assert.equal(app.nextDocNumber("invoice", a), "IN-0034-3");
+  assert.equal(app.nextDocNumber("invoice", b), "IN-0035-2");
+  assert.equal(app.nextDocNumber("credit", a), "CN-0034-2");
+});
+test("deleting a draft frees its number, unless it had been sent", () => {
+  const app = jobs((d, s) => {
+    s.invoiceFormat = "IN-{jobno}-{ver}";
+    d.jobs.push(job("a", { ref: "0034" }));
+    d.invoices.push(numbered("1", "IN-0034-1", { jobId: "a", status: "draft" }));
+  });
+  Object.assign(app, { confirm: () => true, go() {}, history: { length: 1 } });
+  const d = app.state.data, del = () => app.ACTIONS["doc-delete"]("1");
+  del();
+  assert.equal(app.nextDocNumber("invoice", d.jobs[0]), "IN-0034-1");
+  d.invoices.push(numbered("1", "IN-0034-1", { jobId: "a", status: "draft", sentDate: "2026-06-11" }));
+  del();
+  assert.equal(app.nextDocNumber("invoice", d.jobs[0]), "IN-0034-2");
+});
+test("job numbers have no J, and an old J number is the same job", () => {
+  const app = jobs((d, s) => { d.jobs.push(job("a", { ref: "J0034" }), job("b", { ref: "0035" }), job("c", { ref: "251120000123" })); s.nextJobNo = 3; });
+  assert.equal(app.nextJobRef(), "0036"); // a long number from an old system doesn't move the count
+  assert.deepEqual(["J0034", "34", "0034", "13917", "251120000123"].map(app.tidyJobRef), ["0034", "0034", "0034", "13917", "251120000123"]);
+  const d = app.normaliseData({ jobs: [job("x", { ref: "J0035" }), job("y", { ref: "0035" })], mileage: [trip("m", "2026-06-10", 5, { jobId: "y", desc: "0035 - Job y" })] });
+  assert.deepEqual(plain(d.jobs.map((j) => j.ref)).sort(), ["0036", "J0035"]);
+  assert.equal(d.mileage[0].desc, "0036 - Job y");
+});
