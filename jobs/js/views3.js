@@ -198,16 +198,21 @@ function renderSettings() {
       field("Account number", bound(id, id, "accountNumber", s.accountNumber)) +
       '<div class="field span-2 check-field"><label class="check-label">' + bound(id, id, "showBankOnQuotes", s.showBankOnQuotes, { type: "checkbox" }) + ' Show on quotes too</label></div>' +
     '</div>');
-  var quotes = sec("Quotes & invoices", "Use {days} in the terms and it’s replaced with the job’s payment terms.", '<div class="form-grid">' +
-      field("Invoice prefix", bound(id, id, "invoicePrefix", s.invoicePrefix)) +
-      field("Next invoice number", bound(id, id, "nextInvoiceNo", s.nextInvoiceNo, { num: true, type: "number" })) +
-      field("Quote prefix", bound(id, id, "quotePrefix", s.quotePrefix)) +
-      field("Credit note prefix", bound(id, id, "creditPrefix", s.creditPrefix || "CN-")) +
-      field("Next credit note number", bound(id, id, "nextCreditNo", s.nextCreditNo || 1, { num: true, type: "number" })) +
-      field("Next quote number", bound(id, id, "nextQuoteNo", s.nextQuoteNo, { num: true, type: "number" })) +
+  // A number's layout, with what the next one would be underneath.
+  var numberFormat = function (label, kind, key) {
+    return field(label, bound(id, id, key, docNumberFormat(kind), { rerender: true, extra: ' autocomplete="off" autocapitalize="off" spellcheck="false"' }) +
+      '<div class="lr-sub">Next: ' + escapeHtml(docNumberExample(kind)) + '</div>', "span-2");
+  };
+  var quotes = sec("Quotes & invoices", "Number layouts can use <b>{jobno}</b> for the job number, <b>{ver}</b> for the version (1 for a job’s first invoice, 2 for its second) and <b>{no}</b> for a running number. So IN-{jobno}-{ver} gives IN-0034-1. Changing a layout only affects new documents.", '<div class="form-grid">' +
+      numberFormat("Invoice number layout", "invoice", "invoiceFormat") +
+      numberFormat("Quote number layout", "quote", "quoteFormat") +
+      numberFormat("Credit note number layout", "credit", "creditFormat") +
+      field("Next invoice {no}", bound(id, id, "nextInvoiceNo", s.nextInvoiceNo, { num: true, type: "number", rerender: true })) +
+      field("Next quote {no}", bound(id, id, "nextQuoteNo", s.nextQuoteNo, { num: true, type: "number", rerender: true })) +
+      field("Next credit note {no}", bound(id, id, "nextCreditNo", s.nextCreditNo || 1, { num: true, type: "number", rerender: true })) +
       field("Default payment terms (days)", bound(id, id, "paymentTerms", s.paymentTerms, { num: true, type: "number" })) +
       field("Quotes valid for (days)", bound(id, id, "quoteValidDays", s.quoteValidDays || 30, { num: true, type: "number" })) +
-      field("Terms printed at the bottom", bound(id, id, "termsText", s.termsText, { type: "textarea", rows: 3 }), "full") +
+      field("Terms printed at the bottom ({days} becomes the job’s payment terms)", bound(id, id, "termsText", s.termsText, { type: "textarea", rows: 3 }), "full") +
     '</div>');
   var tax = sec("Tax", "", '<div class="form-grid">' +
       field("Count income", bound(id, id, "accountingBasis", s.accountingBasis || "cash", { type: "select", options: [{ value: "cash", label: "When paid (cash basis — most sole traders)" }, { value: "accruals", label: "On invoice date (accruals)" }] }), "span-2") +
