@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# The dk-data command on the NUC: its own copy of the database. See docs/nuc-data.md.
+set -euo pipefail
+APP=/opt/dk-data
+CONFIG=/etc/dk-data
+DATA="${DK_DATA_DIR:-/var/lib/dk-data}"
+BACKUPS=/var/backups/dk-timesheet
+
+usage() {
+  cat <<'T'
+dk-data status        what is running and how much memory it uses
+dk-data memory        watch for 10 minutes and show the lowest free memory
+dk-data reload        empty the copy and load a brand new backup into it
+dk-data stop          stop it (the copy is kept)
+dk-data start         start it again
+dk-data remove        stop it and delete the copy
+T
+}
+stop() { echo; echo "STOPPED: $*"; exit 1; }
+[ "$(id -u)" = 0 ] || stop "run this as root (put sudo in front)."
+
+dc() { DATA_DIR="$DATA" docker compose --project-directory "$APP" --env-file "$CONFIG/settings" -f "$APP/compose.yml" "$@"; }
+available() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
+gb() { awk -v m="$1" 'BEGIN {printf "%.1f GB", m/1024}'; }
+
+start() {
+  echo "Starting the database and its helpers. The first time takes a few minutes..."
+  dc up -d --wait --quiet-pull || { dc ps; stop "not everything started. Copy everything above into the project thread."; }
+}
+wipe() {
+  [ -f "$DATA/THIS-IS-A-COPY" ] || { [ ! -e "$DATA" ] || stop "$DATA isn't marked as a trial copy, so nothing was deleted."; }
+  dc down --volumes --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$DATA"
+}
+make_folder() {
+  install -d -m 711 "$DATA"
+  echo "A trial copy. The live data is on Supabase. Made by dk-data." > "$DATA/THIS-IS-A-COPY"
+  mkdir -p "$DATA/db" "$DATA/files"
+}
+load() {
+  local newest secret
+  echo "Making a fresh backup of the live data first (it only reads)..."
+  "${DK_BACKUP_COMMAND:-dk-backup}" run || stop "the backup had a problem, so nothing was loaded."
+  newest="$(cd "$BACKUPS" && ls dk-*.tar.gpg | sort | tail -n 1)"
+  [ -n "$newest" ] || stop "there's no backup to load."
+  # Only the encryption password is handed over, never the live passwords.
+  secret="$(mktemp /run/dk-data.XXXXXX)"
+  trap 'rm -f "$secret"' RETURN
+  sed -n 's/^ENCRYPTION_PASSWORD=//p' /etc/dk-backup/settings > "$secret"
+  docker build -q -t dk-data-load:local "$APP/load" >/dev/null || return 1
+  docker run --rm --network dk-data_default --env-file "$CONFIG/settings" -e TZ=UTC \
+    -v "$secret:/run/encryption-password:ro" -v "$BACKUPS:/backups:ro" dk-data-load:local "$newest" || return 1
+}
+
+case "${1:-}" in
+  first-load)
+    make_folder; start; load || stop "the copy wasn't loaded properly. The live apps are not affected. Copy the message above into the project thread." ;;
+  reload)
+    wipe; make_folder; start; load || stop "the copy wasn't loaded properly. The live apps are not affected. Copy the message above into the project thread." ;;
+  start) start; echo "Running." ;;
+  stop) dc stop ;;
+  remove) wipe; echo "The trial copy has been deleted. The live data and your backups are untouched." ;;
+  status)
+    dc ps --format 'table {{.Service}}\t{{.Status}}'
+    echo
+    docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' $(dc ps -q)
+    echo
+    echo "Memory still available on the NUC: $(gb "$(available)")" ;;
+  memory)
+    minutes="${2:-10}"
+    echo "Watching for $minutes minutes. Now press Redeploy on a site in Coolify."
+    low="$(available)"; end=$((SECONDS + minutes * 60))
+    while [ $SECONDS -lt $end ]; do
+      now="$(available)"; [ "$now" -lt "$low" ] && low="$now"
+      printf '\r  available now: %s   lowest so far: %s   ' "$(gb "$now")" "$(gb "$low")"
+      sleep 1
+    done
+    echo; echo
+    if [ "$low" -ge 1536 ]; then echo "PASS: the lowest was $(gb "$low") (pass mark 1.5 GB)."
+    else echo "TOO LOW: the lowest was $(gb "$low") (pass mark 1.5 GB)."; fi ;;
+  *) usage; exit 1 ;;
+esac
