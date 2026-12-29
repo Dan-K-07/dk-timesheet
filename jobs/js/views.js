@@ -129,6 +129,10 @@ function showLeaveModal(proceed) {
 // false) to keep the popup open.
 function showModal(opts) {
   var host = document.getElementById("modal");
+  // The page behind can't be reached while a popup is open, and afterwards the
+  // keyboard goes back to the button that opened it.
+  if (!modalOpen()) host._back = keyboardSpot();
+  document.getElementById("app").inert = true;
   host.innerHTML = '<div class="modal-scrim"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">' +
     (opts.icon ? '<div class="modal-icon ' + opts.icon + '">' + icon(opts.icon) + '</div>' : "") +
     '<h2 class="modal-title" id="modalTitle">' + escapeHtml(opts.title) + '</h2>' +
@@ -153,7 +157,12 @@ function showModal(opts) {
   host.querySelector(".modal-scrim").addEventListener("click", function (ev) { if (ev.target === ev.currentTarget) dismissModal(); });
   var first = host.querySelector(opts.focus || ".modal-btn"); if (first) first.focus();
 }
-function closeModal() { var host = document.getElementById("modal"); host._dismiss = null; host.innerHTML = ""; }
+function closeModal() {
+  var host = document.getElementById("modal"), back = host._back;
+  host._dismiss = host._back = null; host.innerHTML = "";
+  document.getElementById("app").inert = false;
+  if (back) back();
+}
 // Closed without pressing a button (clicked outside, or Escape): lets a popup tidy up.
 function dismissModal() { var host = document.getElementById("modal"), f = host._dismiss; closeModal(); if (f) f(); }
 function modalOpen() { return !!document.querySelector("#modal .modal-scrim"); }
@@ -234,6 +243,10 @@ function btn(label, action, opts) {
   return '<button type="button" class="btn ' + (opts.cls || "") + '" data-action="' + action + '"' +
     (opts.id ? ' data-id="' + attr(opts.id) + '"' : "") + (opts.extra || "") + (opts.disabled ? " disabled" : "") + '>' + label + '</button>';
 }
+// Phones: import and export sit behind this. It opens the box with id "tools".
+function toolsButton(label) {
+  return btn(label + icon("chevron"), "tools-toggle", { cls: "tools-btn", extra: ' aria-expanded="false" aria-controls="tools"' });
+}
 function statusTag(s) {
   var cls = { "Potential": "st-potential", "Pencilled": "st-pencilled", "Confirmed": "st-confirmed", "Awaiting Payment": "st-awaiting", "Completed": "st-completed", "Cancelled": "st-cancelled" }[s] || "st-potential";
   return '<span class="tag ' + cls + '">' + escapeHtml(s || "Potential") + '</span>';
@@ -295,13 +308,25 @@ function render() {
     var t = TABS.filter(function (x) { return x.key === r.tab; })[0];
     body = pageHeader(t.label, SUBS[r.tab]) + body;
   }
+  document.title = pageTitle(r);
+  var back = keyboardSpot();
   app.innerHTML = '<button type="button" class="skip-link">Skip to content</button>' +
     '<div class="shell' + (state.navOpen ? " nav-open" : "") + '">' + renderSidebar() +
     '<div class="nav-scrim" data-action="nav-close"></div>' +
     '<main class="main">' + renderMobileBar() + '<div class="main-inner">' + body + '</div>' + renderSaveBar() + '</main>' + renderBottomNav() + '</div>';
   rememberForm();
   paintSaveBar();
+  showPickedChips();
+  if (back) back();
   if (r.tab === "doc" || r.sub === "statement") loadPdfMaker(); // ready for the Download button
+}
+
+var APP_TITLE = document.title; // "DK Jobs", or the trial copy's name
+// What the browser tab says: the job, client or invoice you're on, else the page.
+function pageTitle(r) {
+  var it = !r.id ? null : r.tab === "jobs" ? jobById(r.id) : r.tab === "clients" ? byId(state.data.clients, r.id) : r.tab === "doc" ? byId(state.data.invoices, r.id) : null;
+  var t = TABS.filter(function (x) { return x.key === r.tab; })[0];
+  return ((it && (r.tab === "jobs" ? jobLabel(it) : r.tab === "doc" ? it.number : it.name)) || (t ? t.label : "Invoice")) + " \u00B7 " + APP_TITLE;
 }
 
 function renderGate() {
@@ -317,7 +342,7 @@ function renderGate() {
       '<button type="submit" class="btn btn-primary auth-submit"' + busy + '>' + (state.authBusy ? "Logging in…" : "Log in") + '</button>' +
     '</form>' +
     '<a class="link-btn" href="' + attr(timesheetAppUrl()) + '">Forgot password? Reset it from the timesheet</a>';
-  return '<div class="gate-wrap"><div class="card gate-card"><div class="gate-mark">DK <span>Jobs</span></div>' + body + '</div></div>';
+  return '<div class="gate-wrap"><div class="card gate-card"><div class="gate-brand"><span class="brand-badge">DK</span></div><div class="gate-mark">DK <span>Jobs</span></div>' + body + '</div></div>';
 }
 
 function isDarkMode() {
@@ -329,11 +354,11 @@ function renderSidebar() {
   var links = TABS.map(function (t) {
     var head = t.group !== group ? '<div class="nav-group">' + t.group + '</div>' : "";
     group = t.group;
-    return head + '<a class="nav-link' + (cur === t.key ? " active" : "") + '" href="#/' + t.key + '">' + icon(t.icon) + '<span>' + t.label + '</span></a>';
+    return head + '<a class="nav-link' + (cur === t.key ? " active" : "") + '"' + (cur === t.key ? ' aria-current="page"' : "") + ' href="#/' + t.key + '">' + icon(t.icon) + '<span>' + t.label + '</span></a>';
   }).join("");
-  return '<aside class="sidebar">' +
+  return '<aside class="sidebar" id="sideMenu">' +
       '<a class="side-brand" href="#/home"><span class="brand-badge">DK</span><span class="brand-text">DK Jobs<small>v' + JOBS_VERSION + '</small></span></a>' +
-      '<nav class="side-nav">' + links + '</nav>' +
+      '<nav class="side-nav" aria-label="All pages">' + links + '</nav>' +
       '<div class="side-foot">' +
         '<a class="switch-app" href="' + attr(timesheetAppUrl()) + '" title="Go to DK Timesheet">' + icon("swap") + '<span>Open Timesheet</span></a>' +
         '<div class="foot-row">' +
@@ -354,10 +379,10 @@ function renderBottomNav() {
   var cur = state.route.tab === "doc" ? "invoices" : state.route.tab, onMain = false;
   var items = TABS.filter(function (t) { return t.mobile; }).map(function (t) {
     if (cur === t.key) onMain = true;
-    return '<a class="bottom-link' + (cur === t.key ? " active" : "") + '" href="#/' + t.key + '">' + icon(t.icon) + '<span>' + t.mobile + '</span></a>';
+    return '<a class="bottom-link' + (cur === t.key ? " active" : "") + '"' + (cur === t.key ? ' aria-current="page"' : "") + ' href="#/' + t.key + '">' + icon(t.icon) + '<span>' + t.mobile + '</span></a>';
   }).join("");
   return '<nav class="bottom-nav" aria-label="Main">' + items +
-    '<button type="button" class="bottom-link' + (onMain ? "" : " active") + '" data-action="nav-open">' + icon("menu") + '<span>More</span></button></nav>';
+    '<button type="button" class="bottom-link' + (onMain ? "" : " active") + '" data-action="nav-open" id="navOpenBtn" aria-expanded="' + !!state.navOpen + '" aria-controls="sideMenu">' + icon("menu") + '<span>More</span></button></nav>';
 }
 function pageHeader(title, sub, actionsHtml) {
   return '<div class="page-header"><div><h1 class="page-h1">' + escapeHtml(title) + '</h1>' + (sub ? '<div class="page-sub">' + escapeHtml(sub) + '</div>' : "") + '</div>' +
@@ -373,7 +398,7 @@ function renderHomeResults() {
     return g.jobs.slice(0, 8 - shown).map(function (j) {
       shown++;
       return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
-        '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
+        '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (venueBeyondTitle(j) ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
         '<div class="lr-end"><div>' + (jobStartDate(j) ? fmtDate(jobStartDate(j)) : "No date") + '</div>' + statusTag(j.status) + '</div></div>';
     }).join("");
   }).join("");
@@ -443,7 +468,7 @@ function renderHome() {
   var upHtml = upcoming.length ? upcoming.map(function (j) {
     var days = Math.round((new Date(jobStartDate(j) + "T12:00:00") - new Date(today + "T12:00:00")) / 86400000);
     return '<div class="list-row link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
-      '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
+      '<div class="lr-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(clientName(j.clientId)) + (venueBeyondTitle(j) ? " · " + escapeHtml(j.venue) : "") + '</div></div>' +
       '<div class="lr-end"><div>' + fmtDate(jobStartDate(j)) + '</div><div class="lr-sub">' + (days <= 0 ? "On now" : days === 1 ? "Tomorrow" : days + " days away") + '</div></div></div>';
   }).join("") : '<div class="list-empty">No upcoming jobs.</div>';
 
@@ -524,7 +549,7 @@ function renderJobs() {
   var row = function (j) {
     return '<tr class="link-row" tabindex="0" data-action="open-job" data-id="' + attr(j.id) + '">' +
       '<td class="date-cell c-half">' + jobDateText(j) + '</td>' +
-      '<td class="c-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (j.venue ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
+      '<td class="c-main"><div class="lr-title">' + escapeHtml(jobTitle(j)) + '</div><div class="lr-sub">' + escapeHtml(j.ref || "") + (venueBeyondTitle(j) ? " · " + escapeHtml(j.venue) : "") + '</div></td>' +
       '<td class="c-full c-last">' + escapeHtml(clientName(j.clientId)) + '</td>' +
       '<td class="c-half c-right">' + statusTag(j.status) + '</td>' +
       '<td class="num c-end">' + money(jobNet(j)) + '</td></tr>';
@@ -535,7 +560,7 @@ function renderJobs() {
   }).join("");
   return '<div class="log-toolbar">' +
       '<input type="search" class="field-input search-input" id="jobSearch" aria-label="Search jobs" placeholder="Search jobs, venues, clients, PO…" value="' + attr(state.jobSearch) + '">' +
-      '<div class="btn-row">' + btn("Import CSV", "import-jobs") + btn("Export CSV", "export-jobs") + btn("＋ New job", "new-job", { cls: "btn-primary" }) + '</div>' + jobsImportInput() +
+      '<div class="btn-row has-tools">' + toolsButton("Import &amp; export") + '<div class="tools" id="tools">' + btn("Import CSV", "import-jobs") + btn("Export CSV", "export-jobs") + '</div>' + btn("＋ New job", "new-job", { cls: "btn-primary" }) + '</div>' + jobsImportInput() +
     '</div>' + chips +
     '<div class="card log-table-wrap"><table class="log-table jobs-table cards"><thead><tr><th>Date</th><th>Job</th><th>Client</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="5" class="list-empty">No jobs match.</td></tr>') + '</tbody></table></div>';

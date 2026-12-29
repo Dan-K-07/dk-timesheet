@@ -507,6 +507,16 @@ document.addEventListener("pointerup", function () {
 }, true);
 
 /* ---------- Clicks ---------- */
+// The phone's More menu. Slides over the page without redrawing it.
+function setNavOpen(open) {
+  if (state.navOpen === open) return;
+  state.navOpen = open;
+  var shell = document.querySelector(".shell"), more = document.getElementById("navOpenBtn");
+  if (shell) shell.classList.toggle("nav-open", open);
+  if (!more) return;
+  more.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) { var on = document.querySelector(".sidebar .nav-link.active"); if (on) on.focus({ preventScroll: true }); } else more.focus({ preventScroll: true });
+}
 var ACTIONS = {
   "logout": function () {
     guardLeave(function () {
@@ -516,8 +526,9 @@ var ACTIONS = {
     });
   },
   "theme": toggleTheme,
-  "nav-open": function () { state.navOpen = true; render(); },
-  "nav-close": function () { state.navOpen = false; render(); },
+  "nav-open": function () { setNavOpen(true); },
+  "nav-close": function () { setNavOpen(false); },
+  "tools-toggle": function (id, el) { el.setAttribute("aria-expanded", document.getElementById("tools").classList.toggle("open") ? "true" : "false"); },
   "new-job": function (id) {
     guardLeave(function () {
       var clientId = state.route.tab === "clients" && id && byId(state.data.clients, id) ? id : "";
@@ -984,6 +995,7 @@ document.addEventListener("submit", function (ev) {
 });
 document.addEventListener("keydown", function (ev) {
   if (modalOpen()) { if (ev.key === "Escape") dismissModal(); return; }
+  if (ev.key === "Escape" && state.navOpen) { setNavOpen(false); return; }
   if (ev.target.id === "homeSearch" && ev.key === "Enter" && ev.target.value.trim()) { ev.preventDefault(); ACTIONS["home-search-all"](); return; }
   if (ev.target.id === "projectName" && ev.key === "Enter") { ev.preventDefault(); ACTIONS["project-create"](ev.target.getAttribute("data-id")); return; }
   if ((ev.ctrlKey || ev.metaKey) && ev.key === "s" && state.authed) {
@@ -991,7 +1003,7 @@ document.addEventListener("keydown", function (ev) {
     if (hasChanges()) { if (document.activeElement) document.activeElement.blur(); saveAll().then(function (ok) { if (ok) render(); }); }
     return;
   }
-  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".link-row, .fy-row, .subs-head")) {
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".link-row, .fy-row")) {
     ev.preventDefault();
     var act = ev.target.getAttribute("data-action"), rid = ev.target.getAttribute("data-id");
     ev.target.click();

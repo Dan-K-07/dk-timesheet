@@ -12,6 +12,8 @@ function render() {
   updateSummaryRange();
   var body = state.tab === "summary" ? renderSummary() : state.tab === "docs" ? renderDocuments() : state.tab === "calc" ? renderPayCalc() : state.tab === "expenses" ? renderExpenses() : state.tab === "settings" ? renderSettings() : state.tab === "leave" ? renderLeave() : renderLog();
   var t = currentTab();
+  document.title = t.label + " \u00B7 " + APP_TITLE;
+  var back = keyboardSpot();
   // Swapping the page out blurs the focused box, which fires its change
   // handler; render.busy tells those handlers not to touch the old page.
   render.busy = true;
@@ -23,6 +25,13 @@ function render() {
       body + '</div></main>' + renderBottomNav() + '</div>'; } finally { render.busy = false; }
   attachEvents();
   fitTables();
+  showPickedChips();
+  if (back) back();
+}
+var APP_TITLE = document.title; // "DK Timesheet", or the trial copy's name
+
+function toolsButton(label) {
+  return '<button type="button" class="btn tools-btn" id="toolsBtn" aria-expanded="false" aria-controls="tools">' + label + navIcon("chevron") + '</button>';
 }
 
 // Marks tables that are wider than the screen, so their Edit/Delete column
@@ -110,6 +119,7 @@ var NAV_ICONS = {
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   logout: '<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'
 };
@@ -128,11 +138,11 @@ function renderSidebar() {
   var links = NAV_TABS.map(function (t) {
     var head = t.group !== group ? '<div class="nav-group">' + t.group + '</div>' : "";
     group = t.group;
-    return head + '<button type="button" class="nav-link' + (state.tab === t.key ? " active" : "") + '" data-tab="' + t.key + '">' + navIcon(t.icon) + '<span>' + t.label + '</span></button>';
+    return head + '<button type="button" class="nav-link' + (state.tab === t.key ? " active" : "") + '" data-tab="' + t.key + '"' + (state.tab === t.key ? ' aria-current="page"' : "") + '>' + navIcon(t.icon) + '<span>' + t.label + '</span></button>';
   }).join("");
-  return '<aside class="sidebar">' +
+  return '<aside class="sidebar" id="sideMenu">' +
       '<div class="side-brand"><span class="brand-badge">DK</span><span class="brand-text">DK Timesheet<small>v' + APP_VERSION + '</small></span></div>' +
-      '<nav class="side-nav">' + links + '</nav>' +
+      '<nav class="side-nav" aria-label="All pages">' + links + '</nav>' +
       '<div class="side-foot">' +
         '<a class="switch-app" href="' + escapeHtml(jobsAppUrl()) + '" title="Go to DK Jobs">' + navIcon("swap") + '<span>Open Jobs</span></a>' +
         '<div class="foot-row">' +
@@ -153,10 +163,10 @@ function renderBottomNav() {
   var onMain = false;
   var items = NAV_TABS.filter(function (t) { return t.mobile; }).map(function (t) {
     if (state.tab === t.key) onMain = true;
-    return '<button type="button" class="bottom-link' + (state.tab === t.key ? " active" : "") + '" data-tab="' + t.key + '">' + navIcon(t.icon) + '<span>' + t.mobile + '</span></button>';
+    return '<button type="button" class="bottom-link' + (state.tab === t.key ? " active" : "") + '" data-tab="' + t.key + '"' + (state.tab === t.key ? ' aria-current="page"' : "") + '>' + navIcon(t.icon) + '<span>' + t.mobile + '</span></button>';
   }).join("");
   return '<nav class="bottom-nav" aria-label="Main">' + items +
-    '<button type="button" class="bottom-link' + (onMain ? "" : " active") + '" id="navOpenBtn">' + navIcon("menu") + '<span>More</span></button></nav>';
+    '<button type="button" class="bottom-link' + (onMain ? "" : " active") + '" id="navOpenBtn" aria-expanded="' + !!state.navOpen + '" aria-controls="sideMenu">' + navIcon("menu") + '<span>More</span></button></nav>';
 }
 
 function docIcon(mime, filename) {
@@ -197,7 +207,7 @@ function renderDocuments() {
   });
 
   var filterBar = '<div class="log-toolbar">' +
-    '<div class="btn-row"><b>' + state.documents.length + '</b>&nbsp;file' + (state.documents.length === 1 ? "" : "s") + '</div>' +
+    '<div class="btn-row"><b>' + state.documents.length + '</b> file' + (state.documents.length === 1 ? "" : "s") + '</div>' +
     '<div class="filters">' +
       '<select id="docDateFilter" class="field-input" aria-label="Show files for">' +
         '<option value="">All dates</option>' +
@@ -244,7 +254,7 @@ function renderCalcResults(vals) {
   }
   var r = computeTakeHome(vals);
   function row(label, annual) {
-    return '<tr><td class="c-full">' + label + '</td><td class="num" data-label="Annual">' + fmtPay(annual) + '</td><td class="num" data-label="Monthly">' + fmtPay(annual / 12) + '</td><td class="num" data-label="Weekly">' + fmtPay(annual / 52) + '</td></tr>';
+    return '<tr><td class="m-label c-full">' + label + '</td><td class="num" data-label="Annual">' + fmtPay(annual) + '</td><td class="num" data-label="Monthly">' + fmtPay(annual / 12) + '</td><td class="num" data-label="Weekly">' + fmtPay(annual / 52) + '</td></tr>';
   }
   var effectiveRate = r.gross > 0 ? ((r.incomeTax + r.ni) / r.gross * 100) : 0;
   return '' +
@@ -253,13 +263,13 @@ function renderCalcResults(vals) {
       '<div class="card stat-card"><div class="stat-label">Take-home (monthly)</div><div class="stat-value" style="font-size:19px">' + fmtPay(r.net / 12) + '</div></div>' +
       '<div class="card stat-card"><div class="stat-label">Tax + NI rate</div><div class="stat-value" style="font-size:19px">' + effectiveRate.toFixed(1) + '%</div></div>' +
     '</div>' +
-    '<div class="card month-table"><table class="cards"><thead><tr><th></th><th class="num">Annual</th><th class="num">Monthly</th><th class="num">Weekly</th></tr></thead><tbody>' +
+    '<div class="card month-table"><table class="cards"><thead><tr><th><span class="sr-only">Amount</span></th><th class="num">Annual</th><th class="num">Monthly</th><th class="num">Weekly</th></tr></thead><tbody>' +
       row("Gross pay", r.gross) +
       row("Income Tax", r.incomeTax) +
       row("National Insurance", r.ni) +
       (vals.loanPlan ? row("Student loan", r.loan) : "") +
       (vals.pensionMethod !== "none" ? row("Pension", r.pension) : "") +
-    '</tbody><tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td class="c-full">Take-home pay</td><td class="num" data-label="Annual">' + fmtPay(r.net) + '</td><td class="num" data-label="Monthly">' + fmtPay(r.net / 12) + '</td><td class="num" data-label="Weekly">' + fmtPay(r.net / 52) + '</td></tr></tfoot></table></div>';
+    '</tbody><tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td class="m-label c-full">Take-home pay</td><td class="num" data-label="Annual">' + fmtPay(r.net) + '</td><td class="num" data-label="Monthly">' + fmtPay(r.net / 12) + '</td><td class="num" data-label="Weekly">' + fmtPay(r.net / 52) + '</td></tr></tfoot></table></div>';
 }
 function renderRegionLoanPensionFields(vals) {
   var code = parseTaxCode(vals.taxCode), locked = code && code.valid;
@@ -332,7 +342,7 @@ function renderMonthlyTables(vals) {
       '<div class="card month-table"><table class="cards"><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Income Tax</th><th class="num">NI</th>' +
       (showLoan ? '<th class="num">Loan</th>' : "") + (showPension ? '<th class="num">Pension</th>' : "") +
       '<th class="num">Take-home</th></tr></thead><tbody>' + body + '</tbody>' +
-      '<tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td class="c-main">Total</td><td class="num" data-label="Gross">' + fmtPay(totalGross) + '</td><td colspan="' + colCount + '"></td><td class="num c-end" data-label="Take-home">' + fmtPay(totalNet) + '</td></tr></tfoot>' +
+      '<tfoot><tr style="font-weight:600;border-top:2px solid var(--line);"><td class="m-label c-main">Total</td><td class="num" data-label="Gross">' + fmtPay(totalGross) + '</td><td colspan="' + colCount + '"></td><td class="num c-end" data-label="Take-home">' + fmtPay(totalNet) + '</td></tr></tfoot>' +
       '</table></div>';
   }).join("");
 
@@ -435,7 +445,7 @@ function renderRangeBar() {
   }
   return '' +
     '<div class="log-toolbar" style="margin-bottom:18px;">' +
-      '<div class="btn-row">' +
+      '<div class="btn-row scroll-row">' +
         presetBtn("year", "This year") +
         presetBtn("month", "This month") +
         presetBtn("quarter", "This quarter") +
@@ -475,17 +485,18 @@ function renderLog() {
 
   var toolbar = '' +
     '<div class="log-toolbar">' +
-      '<div class="btn-row">' +
+      '<div class="btn-row has-tools">' +
         '<button class="btn btn-primary" id="addBtn">+ Add entry</button>' +
+        toolsButton("Import &amp; export") + '<div class="tools" id="tools">' +
         '<button class="btn" id="importBtn">Import</button>' +
         '<button class="btn" id="templateBtn" title="A blank spreadsheet in the format Import reads">Import template</button>' +
         '<button class="btn" id="exportCsvBtn">Export CSV</button>' +
-        '<button class="btn" id="exportXlsxBtn">Export Excel</button>' +
+        '<button class="btn" id="exportXlsxBtn">Export Excel</button></div>' +
       '</div>' +
-      '<div class="filters">' +
+      '<div class="filters log-filters">' +
         '<select id="filterMonth" aria-label="Month">' + monthSelect + '</select>' +
         '<select id="filterType" aria-label="Type">' + typeSelect + '</select>' +
-        '<button class="btn btn-sm" id="sortBtn">Date ' + (state.sortDir === "asc" ? "\u2191" : "\u2193") + '</button>' +
+        '<button class="btn btn-sm" id="sortBtn" aria-label="Sort by date, ' + (state.sortDir === "asc" ? "oldest" : "newest") + ' first">Date ' + (state.sortDir === "asc" ? "\u2191" : "\u2193") + '</button>' +
       '</div>' +
     '</div>';
 
@@ -509,7 +520,7 @@ function renderLog() {
     return renderRow(e);
   }).join("");
 
-  return toolbar + bulkBar + formHtml + pager.replace('class="log-pager"', 'class="log-pager log-pager-top"') +
+  return toolbar + bulkBar + formHtml + pager.replace('class="log-pager" aria-label="All Data pages"', 'class="log-pager log-pager-top" aria-label="All Data pages, top"') +
     '<div class="card log-table-wrap" id="logTable"><table class="log-table day-table"><thead><tr>' +
       '<th class="check-cell"><input type="checkbox" id="selectAllChk" aria-label="Select all on this page"' + (allSelected ? " checked" : "") + '><span class="card-only" aria-hidden="true">Select all on this page</span></th>' +
       '<th>Date</th><th>Start</th><th>End</th><th class="num">Break</th>' +
@@ -550,7 +561,7 @@ function renderLogPager(pages) {
 function renderBulkBar(selCount) {
   var typeOpts = typeOptionsHtml("");
   var summaryRow = '<div class="btn-row" style="justify-content:space-between;">' +
-    '<div class="btn-row"><b>' + selCount + '</b>&nbsp;selected</div>' +
+    '<div class="btn-row"><b>' + selCount + '</b> selected</div>' +
     '<div class="btn-row">' +
       (selCount === 1 ? '<button class="btn btn-sm" id="bulkCopy">Copy to other days</button>' : '') +
       '<button class="btn btn-sm" id="bulkEditToggle">' + (state.bulkEditOpen ? "Hide edit fields" : "Edit selected") + '</button>' +
@@ -715,7 +726,7 @@ function formPreviewText(e, existingId) {
   var same = existingId === "" && e.date ? state.entries.filter(function (x) { return x.date === e.date; }) : [];
   var out = (same.length ? '<div class="form-note">Already logged for this day: ' + same.map(function (x) {
     return escapeHtml([x.start || x.end ? (x.start || "?") + "\u2013" + (x.end || "?") : "", x.type].filter(Boolean).join(" ") || "an entry");
-  }).join(", ") + '. This adds another.</div>' : "") + 'Hours: <b>' + fmtHours(hours) + '</b> &nbsp; Worked: <b>' + fmtHours(hw) + '</b> &nbsp; Pay: <b>' + fmtPay(pay) + '</b>';
+  }).join(", ") + '. This adds another.</div>' : "") + '<span class="fp">Hours: <b>' + fmtHours(hours) + '</b></span> <span class="fp">Worked: <b>' + fmtHours(hw) + '</b></span> <span class="fp">Pay: <b>' + fmtPay(pay) + '</b></span>';
   if (e.type === "TOIL") {
     // Balance left after this TOIL day (not counting the entry being edited twice).
     var others = state.entries.filter(function (x) { return x.id !== existingId; });

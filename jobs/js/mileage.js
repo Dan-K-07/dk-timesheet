@@ -220,7 +220,7 @@ function openJourney(m, jobId) {
         field("End date", '<input type="date" class="field-input" id="jEnd" value="' + attr(m.endDate || m.date) + '">') +
         field("Description", '<input class="field-input" id="jDesc" value="' + attr(journeyDesc(m)) + '" placeholder="e.g. Get out…">') +
       '</div>' +
-      '<div class="j-grid2">' +
+      '<div class="j-grid2 j-places">' +
         field("Start location", '<div class="place-wrap"><input class="field-input" id="jFrom" autocomplete="off" value="' + attr(m.from) + '" placeholder="Postcode or place…"><div class="place-list" id="jFromList"></div></div>') +
         field("End location", '<div class="place-wrap"><input class="field-input" id="jTo" autocomplete="off" value="' + attr(m.to) + '" placeholder="Postcode, venue or address…"><div class="place-list" id="jToList"></div></div>') +
       '</div>' +

@@ -62,6 +62,11 @@ function titleWithVenue(title, venue) {
   return title + " - " + place;
 }
 function jobTitle(j) { return titleWithVenue(j.title || "Untitled job", j.venue); }
+// Is there more to the venue than the title already shows?
+function venueBeyondTitle(j) {
+  var venue = plainWords(j.venue);
+  return !!venue && (" " + plainWords(jobTitle(j)) + " ").indexOf(" " + venue + " ") === -1;
+}
 function jobLabel(j) { return j ? (j.ref ? j.ref + " · " : "") + jobTitle(j) : ""; }
 // A journey's description starts as the job's ref and title. While it still is,
 // show it the same way as the job.

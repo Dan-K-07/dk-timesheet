@@ -116,7 +116,7 @@ function renderProjects(c) {
       '<div class="project-actions">' + btn("Create Invoice for Project" + (toBill ? " · " + money(toBill) : ""), "project-invoice", { id: p.id, cls: "btn-good", disabled: !mine.length || toBill <= 0 }) +
         btn("Delete", "project-delete", { id: p.id, cls: "btn-danger" }) + '</div>' +
       (mine.length && toBill <= 0 ? '<div class="lr-sub">Everything on these jobs has been invoiced.</div>' : "") + '</div>';
-    return '<div class="project' + (open ? " open" : "") + '"><button class="project-head" data-action="project-toggle" data-id="' + attr(p.id) + '">' +
+    return '<div class="project' + (open ? " open" : "") + '"><button class="project-head" aria-expanded="' + !!open + '" data-action="project-toggle" data-id="' + attr(p.id) + '">' +
       '<span><b>' + escapeHtml(p.name) + '</b><span class="lr-sub">' + mine.length + ' job' + (mine.length === 1 ? "" : "s") + ' assigned' + (toBill ? " · " + money(toBill) + " to invoice" : "") + '</span></span>' + icon("chevron", "chev") + '</button>' + body + '</div>';
   }).join("");
   return '<div class="card projects-card"><div class="cap-head"><span class="cap-title">Projects <span class="info-tip" title="Group several jobs for this client into a project, then raise one invoice covering all of them — useful for recurring work billed together, e.g. several matches invoiced once a month.">' + icon("info") + '</span></span>' +
@@ -153,7 +153,7 @@ function renderClientHistory(c) {
   };
   rows.sort(function (a, b) { var x = val(a), y = val(b); return x < y ? -dir : x > y ? dir : 0; });
   var th = function (k, label, cls) {
-    return '<th class="sortable' + (cls ? " " + cls : "") + (key === k ? " sorted" : "") + '" data-action="hist-sort" data-id="' + k + '">' + label + ' <span class="sort-ind">' + (key === k ? (dir > 0 ? "▲" : "▼") : "⇅") + '</span></th>';
+    return '<th class="sortable' + (cls ? " " + cls : "") + (key === k ? ' sorted" aria-sort="' + (dir > 0 ? "ascending" : "descending") : "") + '"><button type="button" class="th-sort" data-action="hist-sort" data-id="' + k + '">' + label + ' <span class="sort-ind" aria-hidden="true">' + (key === k ? (dir > 0 ? "▲" : "▼") : "⇅") + '</span></button></th>';
   };
   var body = rows.map(function (r) {
     var j = r.job, i = r.inv;
@@ -170,7 +170,7 @@ function renderClientHistory(c) {
       '<td class="c-half" data-label="Status">' + status + '</td>' +
       '<td class="date-cell c-half" data-label="Date paid">' + (i && i.status === "paid" ? histDate(i, "paidDate") : "—") + '</td></tr>';
   }).join("");
-  return '<div class="card log-table-wrap hist-card"><div class="cap-head"><span class="cap-title">Job &amp; invoice history</span><span class="lr-sub">' + icon("pencil") + ' Click any date to edit</span></div>' +
+  return '<div class="card log-table-wrap hist-card"><div class="cap-head"><span class="cap-title">Job &amp; invoice history</span><span class="lr-sub">' + icon("pencil") + ' Select a date to edit</span></div>' +
     '<div class="table-scroll"><table class="log-table hist-table cards"><thead><tr>' + th("ref", "Job ref") + th("job", "Job") + th("jobDate", "Job date") + th("invoice", "Invoice") +
       th("invDate", "Inv date") + th("due", "Due date") + th("amount", "Amount", "num") + th("status", "Status") + th("paid", "Date paid") + '</tr></thead><tbody>' +
     (body || '<tr><td colspan="9" class="list-empty">No jobs for this client yet.</td></tr>') + '</tbody></table></div></div>';

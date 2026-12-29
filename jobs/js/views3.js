@@ -27,9 +27,9 @@ function renderExpenses() {
   var annual = round2(active.filter(function (x) { return x.frequency === "annual"; }).reduce(function (s, x) { return s + num(x.amount); }, 0));
   state.subsOpen = state.subsOpen === undefined ? false : state.subsOpen;
 
-  var subsCard = '<div class="card subs-card"><div class="subs-head" role="button" tabindex="0" aria-expanded="' + (state.subsOpen ? "true" : "false") + '" data-action="subs-toggle">' +
-      '<div><span class="cap-title">Subscriptions</span> <span class="tag ds-sent">' + active.length + ' active</span><div class="lr-sub">Regular costs that log themselves each month or year</div></div>' +
-      '<div class="btn-row">' + icon("chevron", "chev" + (state.subsOpen ? " open" : "")) + btn("＋ Add", "sub-add", { cls: "btn-sm btn-primary" }) + '</div></div>' +
+  var subsCard = '<div class="card subs-card"><div class="subs-head"><button type="button" class="subs-toggle" aria-expanded="' + !!state.subsOpen + '" data-action="subs-toggle">' +
+      '<span><span class="cap-title">Subscriptions</span> <span class="tag ds-sent">' + active.length + ' active</span><span class="lr-sub">Regular costs that log themselves each month or year</span></span>' +
+      icon("chevron", "chev" + (state.subsOpen ? " open" : "")) + '</button>' + btn("＋ Add", "sub-add", { cls: "btn-sm btn-primary" }) + '</div>' +
     (state.subsOpen ? (subs.length ? subs.map(function (x) {
       var next = subActive(x) ? subNext(x) : "";
       return '<div class="sub-row' + (subActive(x) ? "" : " ended") + '"><div><b>' + escapeHtml(x.name) + '</b> <span class="tag cat-pill">' + escapeHtml(x.category || "") + '</span>' +
@@ -38,8 +38,8 @@ function renderExpenses() {
     }).join("") : '<div class="lr-sub sub-empty">Add things you pay for regularly — software, phone, insurance — and each payment is logged for you.</div>') : "") +
   '</div>';
 
-  var head = '<div class="exp-actions btn-row">' + btn("Export CSV", "export-expenses", { id: String(cur) }) + btn("Export Receipts", "export-receipts", { id: String(cur) }) +
-      btn("Import CSV", "import-expenses") + btn("＋ Add Expense", "new-expense", { cls: "btn-primary" }) +
+  var head = '<div class="exp-actions btn-row has-tools">' + toolsButton("Import &amp; export") + '<div class="tools" id="tools">' + btn("Export CSV", "export-expenses", { id: String(cur) }) + btn("Export Receipts", "export-receipts", { id: String(cur) }) +
+      btn("Import CSV", "import-expenses") + '</div>' + btn("＋ Add Expense", "new-expense", { cls: "btn-primary" }) +
       '<input type="file" id="expImportFile" accept=".csv,text/csv" hidden></div>';
   var stats = '<div class="card exp-stats">' +
       '<div><div class="stat-label">Total business costs ' + taxYearLabel(cur) + '</div><div class="mile-big">' + money(total) + '</div><div class="lr-sub">incl. subscriptions</div></div>' +
@@ -104,7 +104,7 @@ function renderMileage() {
     var rows = !open ? "" : info.rows.slice().reverse().map(function (r) {
       var m = r.trip, job = jobById(m.jobId);
       return '<tr><td class="date-cell c-full">' + journeyDates(m) + '</td>' +
-        '<td class="c-main">' + (job ? '<a class="ref-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + escapeHtml(jobLabel(job)) + '</a>' : "") +
+        '<td class="c-main">' + (job ? '<a class="ref-link job-link" href="#/jobs/' + encodeURIComponent(job.id) + '">' + (job.ref ? '<span class="mono">' + escapeHtml(job.ref) + '</span> · ' : "") + escapeHtml(jobTitle(job)) + '</a>' : "") +
           (m.desc && !journeyIsJobText(m, job) ? '<div class="' + (job ? "lr-sub" : "") + '">' + escapeHtml(m.desc) + '</div>' : (job ? "" : '<span class="lr-sub">No job</span>')) + '</td>' +
         '<td class="route-cell c-full">' + escapeHtml(m.from || "?") + ' <span class="arrow">→</span> ' + escapeHtml(m.to || "?") + '</td>' +
         '<td data-label="Leg"><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
@@ -171,8 +171,8 @@ function renderSettings() {
   var s = state.data.settings, id = "settings";
   var catRows = s.expenseCategories.map(function (c, i) {
     var used = state.data.expenses.filter(function (e) { return e.category === c.name; }).length;
-    return '<div class="category-row"><input class="field-input" data-cat-index="' + i + '" data-cat-field="name" value="' + attr(c.name) + '">' +
-      '<select class="field-input" data-cat-index="' + i + '" data-cat-field="hmrc">' + Object.keys(HMRC_CATEGORIES).map(function (k) {
+    return '<div class="category-row"><input class="field-input" data-cat-index="' + i + '" data-cat-field="name" aria-label="Category name" value="' + attr(c.name) + '">' +
+      '<select class="field-input" data-cat-index="' + i + '" data-cat-field="hmrc" aria-label="HMRC heading for ' + attr(c.name || "this category") + '">' + Object.keys(HMRC_CATEGORIES).map(function (k) {
         return '<option value="' + k + '"' + (c.hmrc === k ? " selected" : "") + '>' + escapeHtml(HMRC_CATEGORIES[k]) + '</option>';
       }).join("") + '</select>' +
       '<span class="lr-sub category-used">' + (used ? used + " used" : "") + '</span>' +
@@ -188,7 +188,7 @@ function renderSettings() {
       field("Email", bound(id, id, "email", s.email, { type: "email" }), "span-2") +
       field("Website", bound(id, id, "website", s.website), "span-2") +
       field("Business address", bound(id, id, "address", s.address, { type: "textarea", rows: 3 }), "full") +
-      '<div class="field full"><label>Logo</label><div class="btn-row">' + (s.logo ? '<img class="logo-preview" src="' + attr(s.logo) + '" alt="Logo">' : "") +
+      '<div class="field full"><label for="logoFile">Logo</label><div class="btn-row">' + (s.logo ? '<img class="logo-preview" src="' + attr(s.logo) + '" alt="Logo">' : "") +
         '<input type="file" accept="image/*" id="logoFile" class="field-input logo-input">' + (s.logo ? btn("Remove logo", "logo-remove", { cls: "btn-sm" }) : "") + '</div></div>' +
     '</div>');
   var bank = sec("Bank details", "Printed on invoices so clients know where to pay.", '<div class="form-grid">' +
