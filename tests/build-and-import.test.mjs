@@ -125,3 +125,8 @@ test("receipt links saved while the data was on Supabase still work from the NUC
   app.SUPABASE_URL = "https://here.example.com/data";
   assert.equal(app.timesheetDocPath(app.HOSTED_DATA_URL + "/storage/v1/object/public/documents/u1/a%20b.pdf"), "u1/a b.pdf");
 });
+
+test("the live builds don't look for a standby", () => {
+  assert.equal(build("jobs", { STANDBY_SWITCH: "" }).ctx.DK_SITE.standbySwitch, undefined);
+  assert.equal(build("jobs", { STANDBY_SWITCH: "1" }).ctx.DK_SITE.standbySwitch, true);
+});

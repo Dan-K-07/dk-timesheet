@@ -42,6 +42,7 @@ If an address shows Coolify's 503 page, its route is below the catch-all. See th
 | `dk-data memory` | Watches for 10 minutes and shows the lowest free memory. Pass mark 1.5 GB while Coolify builds a site |
 | `dk-data apps` | Builds and starts the trial apps. Run again for the newest version |
 | `dk-data reload` | Empties the copy and loads a brand new backup |
+| `dk-data standby`, `copy`, `outage`, `hand-back`, `standby-off` | The standby, see `standby.md` |
 | `dk-data stop` / `start` | Stop or start it |
 | `dk-data remove` | Deletes the copy. Live data and backups aren't touched |
 

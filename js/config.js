@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============ Constants ============ */
-var APP_VERSION = "2.26.1"; // bump this whenever you change the app
+var APP_VERSION = "2.27.0"; // bump this whenever you change the app
 var TYPES = ["Warehouse", "On Site", "Holiday", "TOIL", "Sick", "Off"];
 var TYPE_CLASS = { "Warehouse": "tag-Warehouse", "On Site": "tag-OnSite", "Holiday": "tag-Holiday", "TOIL": "tag-TOIL", "Sick": "tag-Sick", "Off": "tag-Off" };
 var STORAGE_KEY = "dk_timesheet_entries_v1";
@@ -23,7 +23,7 @@ var MONTH_NAMES = ["January","February","March","April","May","June","July","Aug
 var HOSTED_DATA_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 // A site built with a DATA_KEY uses the NUC's own database, at /data on its own address.
 var NUC_DATA_KEY = (window.DK_SITE && window.DK_SITE.dataKey) || "";
-var SUPABASE_URL = NUC_DATA_KEY ? location.origin + "/data" : HOSTED_DATA_URL;
+var SUPABASE_URL = NUC_DATA_KEY ? window.DK_SITE.dataUrl || location.origin + "/data" : HOSTED_DATA_URL;
 var SUPABASE_ANON_KEY = NUC_DATA_KEY || "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 
 /* ============ Link to DK Jobs ============ */
