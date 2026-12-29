@@ -74,9 +74,9 @@ function renderExpenses() {
         '<td class="num c-end"><b>' + money(e.amount) + '</b>' + (vatOn() && num(e.vat) ? '<div class="lr-sub">VAT ' + money(e.vat) + '</div>' : "") +
           (e.receiptPath || e.receiptUrl ? '<div><button class="link-add rcpt-link" data-action="exp-receipt" data-id="' + attr(e.id) + '">' + icon("file") + ' Receipt</button></div>' : '<div class="lr-sub no-rcpt">no receipt</div>') + '</td>' +
         '<td class="c-half" data-label="Invoice">' + inv + '</td>' +
-        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "exp-edit", { id: e.id, cls: "btn-sm" }) + '</div></td></tr>';
+        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Edit", "exp-edit", { id: e.id, cls: "btn-sm" }) + '</div></td></tr>';
     }).join("") || (open ? '<tr><td colspan="8" class="list-empty">No expenses match.</td></tr>' : "");
-    return '<tbody><tr class="fy-row" tabindex="0" data-action="exp-year" data-id="' + y + '"><td class="c-main" colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
+    return '<tbody><tr class="fy-row" tabindex="0" data-action="exp-year" data-id="' + y + '"><td class="c-main" colspan="5">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>Tax year ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
       ' <span class="lr-sub">' + list.length + ' expense' + (list.length === 1 ? "" : "s") + '</span></td><td class="num c-end"><b>' + money(yTotal) + '</b></td><td colspan="2" class="lr-sub c-full">' + (yBill ? money(yBill) + " to bill" : "") + '</td></tr>' + rows + '</tbody>';
   }).join("");
   return subsCard + head + stats + filters +
@@ -92,7 +92,7 @@ function renderMileage() {
   var list = Object.keys(years).map(Number).sort(function (a, b) { return b - a; });
   var now = mileageForYear(cur), s = state.data.settings, threshold = num(s.mileageThreshold) || 10000;
   var head = '<div class="mile-head">' +
-      '<div class="mile-totals card"><div><div class="stat-label">Fiscal total ' + taxYearLabel(cur) + '</div><div class="mile-big">' + now.miles.toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' <small>mi</small></div></div>' +
+      '<div class="mile-totals card"><div><div class="stat-label">Tax year ' + taxYearLabel(cur) + '</div><div class="mile-big">' + now.miles.toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' <small>mi</small></div></div>' +
         '<div><div class="stat-label">Reclaim value</div><div class="mile-big accent">' + money(now.value) + '</div></div>' +
         '<div class="mile-rate lr-sub">' + Math.round(now.rateHigh * 100) + 'p a mile' + (now.miles < threshold ? " for the next " + Math.round(threshold - now.miles).toLocaleString("en-GB") + " miles, then " : " — now at ") + Math.round(now.rateLow * 100) + 'p</div></div>' +
       '<div class="btn-row">' + btn("＋ Log Journey", "new-mileage", { cls: "btn-primary" }) + '</div></div>';
@@ -109,9 +109,9 @@ function renderMileage() {
         '<td class="route-cell c-full">' + escapeHtml(m.from || "?") + ' <span class="arrow">→</span> ' + escapeHtml(m.to || "?") + '</td>' +
         '<td data-label="Leg"><span class="tag leg">' + (m.trip === "return" ? "Return" : "One way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</span>' + (m.invoiceId ? ' <span class="mini-tag">invoiced</span>' : "") + '</td>' +
         '<td class="num mile-num" data-label="Miles">' + r.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(r.value) + '</td>' +
-        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '</div></td></tr>';
+        '<td class="actions-cell"><div class="btn-row nowrap">' + btn("Edit", "mile-edit", { id: m.id, cls: "btn-sm" }) + '</div></td></tr>';
     }).join("");
-    return '<tbody class="fy-group"><tr class="fy-row" tabindex="0" data-action="mile-year" data-id="' + y + '"><td class="c-main" colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>FY ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
+    return '<tbody class="fy-group"><tr class="fy-row" tabindex="0" data-action="mile-year" data-id="' + y + '"><td class="c-main" colspan="4">' + icon("chevron", "chev" + (open ? " open" : "")) + ' <b>Tax year ' + taxYearLabel(y) + '</b>' + (y === cur ? ' <span class="tag ds-sent">Current</span>' : "") +
       ' <span class="lr-sub">' + info.rows.length + ' journey' + (info.rows.length === 1 ? "" : "s") + '</span></td><td class="num mile-num" data-label="Miles">' + info.miles.toFixed(1) + '</td><td class="num mile-val c-end">' + money(info.value) + '</td>' +
       '<td class="actions-cell">' + (info.rows.length ? btn("Export CSV", "export-mileage", { id: String(y), cls: "btn-sm btn-ghost" }) : "") + '</td></tr>' + rows + '</tbody>';
   }).join("");

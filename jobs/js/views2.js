@@ -282,8 +282,8 @@ function renderInvoices() {
       '<td class="inv-actions c-full"><div class="btn-row nowrap">' + act + '</div></td></tr>';
   }).join("");
   return '<div class="stat-grid fin-stats">' +
-      stat("Settled income", money(settledTotal), money(paidYear) + " this tax year (" + taxYearLabel(y) + ")", "good") +
-      stat("Accounts receivable", money(sumOwed(owing)), overdue.length ? money(sumOwed(overdue)) + " overdue" : owing.length ? "Nothing overdue" : "Nothing owed", overdue.length ? "warn" : "info") +
+      stat("Paid", money(settledTotal), money(paidYear) + " this tax year (" + taxYearLabel(y) + ")", "good") +
+      stat("Unpaid", money(sumOwed(owing)), overdue.length ? money(sumOwed(overdue)) + " overdue" : owing.length ? "Nothing overdue" : "Nothing owed", overdue.length ? "warn" : "info") +
     '</div>' +
     '<div class="card log-table-wrap inv-card"><div class="cap-head inv-head"><div><div class="inv-card-title">' + escapeHtml(f.key === "active" ? "Invoices" : f.label) + '</div><div class="lr-sub">' + (f.key === "active" ? "Active invoices shown by default" : list.length + " shown") + '</div></div>' + chips + '</div>' +
     '<div class="table-scroll"><table class="log-table inv-table cards"><thead><tr><th>Doc ref</th><th>Project / description</th><th>Status</th><th class="num">Total</th><th class="inv-actions">Actions</th></tr></thead><tbody>' +

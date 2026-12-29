@@ -679,7 +679,7 @@ function renderJobPage(id) {
             '<div class="lr-sub">' + journeyDates(m) + ' · ' + tripMiles(m) + ' mi · ' + (m.trip === "return" ? "return" : "one way") + (num(m.trips) > 1 ? " ×" + m.trips : "") + '</div></div>' +
             '<span class="mono">' + money(value ? value.value : 0) + '</span></div>' +
           '<div class="btn-row journey-btns">' + (added ? '<span class="tag ds-paid">' + (m.invoiceId ? "Invoiced" : "Added") + '</span>' : btn("＋ Add to Items", "mile-add-item", { id: m.id, cls: "btn-sm btn-primary" })) +
-            btn("Amend", "mile-edit", { id: m.id, cls: "btn-sm" }) + '</div></div>';
+            btn("Edit", "mile-edit", { id: m.id, cls: "btn-sm" }) + '</div></div>';
       }).join("") + '<div class="journey-total">Total: <b>' + round2(miles.reduce(function (s, m) { return s + tripMiles(m); }, 0)) + ' mi</b></div>'
         : '<div class="lr-sub">No journeys linked yet.</div>') + '</div>' +
     '<div class="card side-card"><div class="side-head"><span class="side-title">Expenses</span>' + btn("＋ Add", "new-expense", { id: j.id, cls: "btn-sm" }) + '</div>' +
