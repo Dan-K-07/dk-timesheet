@@ -154,7 +154,10 @@ function showModal(opts) {
     inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); host.querySelector("[data-modal-btn]").click(); } });
   });
   host._dismiss = opts.onDismiss || null;
-  host.querySelector(".modal-scrim").addEventListener("click", function (ev) { if (ev.target === ev.currentTarget) dismissModal(); });
+  var scrim = host.querySelector(".modal-scrim");
+  scrim.addEventListener("click", function (ev) { if (ev.target === ev.currentTarget) dismissModal(); });
+  // Once you've filled something in, only the popup's own buttons close it.
+  ["input", "change"].forEach(function (t) { scrim.addEventListener(t, function () { scrim.setAttribute("data-typed", "1"); }); });
   var first = host.querySelector(opts.focus || ".modal-btn"); if (first) first.focus();
 }
 function closeModal() {
@@ -164,7 +167,11 @@ function closeModal() {
   if (back) back();
 }
 // Closed without pressing a button (clicked outside, or Escape): lets a popup tidy up.
-function dismissModal() { var host = document.getElementById("modal"), f = host._dismiss; closeModal(); if (f) f(); }
+function dismissModal() {
+  var host = document.getElementById("modal"), f = host._dismiss;
+  if (host.querySelector(".modal-scrim[data-typed]")) { toast("Save or cancel this first."); return; }
+  closeModal(); if (f) f();
+}
 function modalOpen() { return !!document.querySelector("#modal .modal-scrim"); }
 
 // Pages where you type things in get a Save bar along the bottom.
