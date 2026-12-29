@@ -17,7 +17,41 @@ function computeHours(entry) {
   var s = toMinutes(entry.start), e = toMinutes(entry.end);
   if (s === null || e === null) return null;
   var diff = ((e - s) % 1440 + 1440) % 1440;
-  return diff / 60;
+  return (diff + clockChangeMinutes(entry.date, s, s + diff)) / 60;
+}
+/* UK clock changes. Dan's rule: always paid for the hours actually worked, so
+   a shift across 01:00-02:00 on the night is an hour shorter in March and an
+   hour longer in October. Worked out from the date, not the device's time zone. */
+// -1 if the clocks go forward on this date, 1 if they go back, otherwise 0.
+function clockChangeOn(iso) {
+  var m = /^(\d{4})-(03|10)-(\d\d)$/.exec(iso || "");
+  if (!m || +m[3] < 25 || new Date(iso + "T00:00:00Z").getUTCDay() !== 0) return 0;
+  return m[2] === "03" ? -1 : 1;
+}
+// Minutes to add to a shift running from "from" to "to" (minutes after
+// midnight on its start date; past 1440 is the next day).
+function clockChangeMinutes(iso, from, to) {
+  if (!iso) return 0;
+  var next = new Date(iso + "T00:00:00Z");
+  next.setUTCDate(next.getUTCDate() + 1);
+  var total = 0;
+  [iso, isNaN(next) ? "" : next.toISOString().slice(0, 10)].forEach(function (day, i) {
+    var change = clockChangeOn(day), one = i * 1440 + 60, two = one + 60;
+    // March: 01:00-02:00 never happens, so none of it counts.
+    if (change < 0) total -= Math.max(0, Math.min(to, two) - Math.max(from, one));
+    // October: 01:00-02:00 happens twice. A time typed inside it means the first.
+    if (change > 0 && from < two && to >= two) total += 60;
+  });
+  return total;
+}
+// Why the hours differ from the times typed in, or "".
+function clockChangeNote(entry) {
+  var s = toMinutes(entry.start), e = toMinutes(entry.end);
+  if (s === null || e === null) return "";
+  var mins = clockChangeMinutes(entry.date, s, s + ((e - s) % 1440 + 1440) % 1440);
+  if (!mins) return "";
+  var by = Math.abs(mins) === 60 ? "1 hour" : Math.abs(mins) + " minutes";
+  return "Clocks go " + (mins < 0 ? "forward" : "back") + " during this shift, so it's " + by + (mins < 0 ? " less" : " more") + " than the times show.";
 }
 // Dan's rule: a Holiday with no times counts as a paid 8-hour day if it's
 // dated before 2025. From 2025 times are always entered, so none means no pay.
