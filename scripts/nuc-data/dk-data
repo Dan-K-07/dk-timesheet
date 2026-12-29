@@ -11,6 +11,11 @@ usage() {
 dk-data status        what is running and how much memory it uses
 dk-data memory        watch for 10 minutes and show the lowest free memory
 dk-data apps          build and start the trial versions of both apps (again = newest version)
+dk-data standby       set up the standby: copy to it every 15 minutes, and practise an outage
+dk-data copy          copy to the standby now
+dk-data outage        practice: switch the NUC's side off, as if it had died (dk-data start ends it)
+dk-data hand-back     bring changes made on the standby back, and put the NUC in charge
+dk-data standby-off   stop copying to the standby and take the switch off the NUC
 dk-data reload        empty the copy and load a brand new backup into it
 dk-data stop          stop it (the copy is kept)
 dk-data start         start it again
@@ -21,7 +26,15 @@ stop() { echo; echo "STOPPED: $*"; exit 1; }
 [ "$(id -u)" = 0 ] || stop "run this as root (put sudo in front)."
 
 # The trial apps are only included once `dk-data apps` has made them.
-dc() { local p=""; [ ! -e "$CONFIG/apps-on" ] || p=apps; COMPOSE_PROFILES="$p" DATA_DIR="$DATA" docker compose --project-directory "$APP" --env-file "$CONFIG/settings" -f "$APP/compose.yml" "$@"; }
+# The same goes for the standby. While the NUC holds a trial copy, it refuses to write to the live project.
+dc() {
+  local p="" trial=0
+  [ ! -e "$CONFIG/apps-on" ] || p=apps
+  [ ! -e "$CONFIG/standby-on" ] || p="$p,standby"
+  [ ! -f "$DATA/THIS-IS-A-COPY" ] || trial=1
+  COMPOSE_PROFILES="${p#,}" DATA_DIR="$DATA" STANDBY_SETTINGS="$CONFIG/standby" TRIAL_COPY="$trial" \
+    LIVE_PROJECT="$(sed -n 's#^API_URL=https://\([a-z0-9]*\)\..*#\1#p' /etc/dk-backup/settings)" docker compose --project-directory "$APP" --env-file "$CONFIG/settings" -f "$APP/compose.yml" "$@"
+}
 available() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
 gb() { awk -v m="$1" 'BEGIN {printf "%.1f GB", m/1024}'; }
 
@@ -32,6 +45,7 @@ start() {
 wipe() {
   [ -f "$DATA/THIS-IS-A-COPY" ] || { [ ! -e "$DATA" ] || stop "$DATA isn't marked as a trial copy, so nothing was deleted."; }
   dc down --volumes --remove-orphans >/dev/null 2>&1 || true
+  rm -f "$CONFIG/standby-on"
   rm -rf "$DATA"
 }
 make_folder() {
@@ -55,7 +69,7 @@ load() {
 }
 
 apps() {
-  local ref="${DK_DATA_REF:-main}" work key site
+  local ref="${DK_DATA_REF:-main}" work key site url
   [ -f "$DATA/THIS-IS-A-COPY" ] || stop "there's no trial copy on this machine."
   key="$(sed -n 's/^ANON_KEY=//p' "$CONFIG/settings")"
   work="$(mktemp -d /tmp/dk-apps.XXXXXX)"
@@ -64,11 +78,17 @@ apps() {
   curl -fsSL "${DK_APPS_SOURCE:-https://codeload.github.com/Dan-K-07/dk-timesheet/tar.gz/$ref}" | tar -xz --strip-components=1 -C "$work" || stop "couldn't download the apps."
   for site in timesheets jobs; do
     echo "Building the trial $site site..."
-    docker build -q -t "dk-trial-$site:local" --build-arg SITE_SECTION="$site" --build-arg TRIAL=1 --build-arg DATA_KEY="$key" \
+    docker build -q -t "dk-trial-$site:local" --build-arg SITE_SECTION="$site" --build-arg TRIAL=1 --build-arg DATA_KEY="$key" --build-arg STANDBY_SWITCH="$([ -e "$CONFIG/standby-on" ] && echo 1)" \
       --build-arg TIMESHEETS_URL=https://timesheets-trial.dkevent.co.uk --build-arg JOBS_URL=https://jobs-trial.dkevent.co.uk \
       "$work" >/dev/null || stop "the $site site didn't build. The live apps are not affected."
   done
   touch "$CONFIG/apps-on"
+  if [ -e "$CONFIG/standby-on" ]; then
+    echo "Building the practice standby site..."
+    url="$(sed -n 's/^API_URL=//p' "$CONFIG/standby")"
+    docker build -q -t dk-practice-standby:local --build-arg SITE_SECTION=netlify --build-arg TRIAL=1 --build-arg STANDBY_SWITCH=1 \
+      --build-arg DATA_KEY="$(sed -n 's/^PUBLIC_KEY=//p' "$CONFIG/standby")" --build-arg DATA_URL="$url" "$work" >/dev/null || stop "the practice site didn't build."
+  fi
   start
   # Through each site to the database: a data request with no login must be refused, not missing.
   for site in timesheets:8301 jobs:8302; do
@@ -79,20 +99,86 @@ apps() {
   done
 }
 
+ask_hidden() {  # $1 = question. Answer goes in REPLY_VALUE.
+  local v
+  while :; do
+    read -rsp "$1" v; echo
+    v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"
+    [ -z "$v" ] || break
+    echo "   Nothing was entered. Try again."
+  done
+  echo "   Got it (${#v} characters)."
+  REPLY_VALUE="$v"
+}
+ask_standby() {
+  local conn host ref password key public live
+  live="$(sed -n 's#^API_URL=https://\([a-z0-9]*\)\..*#\1#p' /etc/dk-backup/settings)"
+  echo "Four answers from the PRACTICE project in Supabase. Two are hidden: nothing appears as you paste."
+  while :; do
+    read -rp "1. Session pooler connection string: " conn
+    [[ "$conn" =~ postgres\.([a-z0-9]+)[:@].*@?([a-z0-9-]+(\.[a-z0-9-]+)*\.pooler\.supabase\.com):5432/ ]] || { echo "   That isn't a Session pooler string. It contains 'pooler.supabase.com:5432'."; continue; }
+    ref="${BASH_REMATCH[1]}"; host="$(sed -E 's#.*@([a-z0-9.-]+):5432/.*#\1#' <<<"$conn")"
+    [ "$ref" != "$live" ] || { echo "   That's your LIVE project. Use the practice one."; continue; }
+    break
+  done
+  ask_hidden "2. Its database password (hidden): "; password="$REPLY_VALUE"
+  while :; do
+    ask_hidden "3. Its secret key (hidden): "; key="$REPLY_VALUE"
+    case "$key" in sb_secret_*) break ;; esac
+    echo "   That doesn't look like a secret key. It starts with sb_secret_"
+  done
+  while :; do
+    read -rp "4. Its publishable key: " public
+    case "$public" in sb_publishable_*) break ;; esac
+    echo "   That doesn't look like a publishable key. It starts with sb_publishable_"
+  done
+  (umask 077; printf '%s\n' "DB_HOST=$host" "DB_PORT=5432" "DB_USER=postgres.$ref" "DB_NAME=postgres" "DB_PASSWORD=$password" \
+    "API_URL=https://$ref.supabase.co" "SECRET_KEY=$key" "PUBLIC_KEY=$public" > "$CONFIG/standby")
+}
+standby_tool() { dc --profile standby run --rm --no-deps standby "$@"; }
+need_standby() { [ -e "$CONFIG/standby-on" ] || stop "the standby isn't set up. Use: dk-data standby"; }
+standby() {
+  [ -f "$DATA/THIS-IS-A-COPY" ] || stop "this is only for the trial copy for now."
+  [ -s "$CONFIG/standby" ] && [ "${1:-}" != "--new-settings" ] || ask_standby
+  docker build -q -t dk-data-load:local "$APP/load" >/dev/null || stop "the standby tool didn't build."
+  mkdir -p "$DATA/standby"; install -d -m 700 /var/backups/dk-handbacks
+  start
+  standby_tool setup || stop "the standby wasn't set up. The live apps are not affected. Copy the message above into the project thread.
+To enter the four answers again: dk-data standby --new-settings"
+  touch "$CONFIG/standby-on"
+  apps
+}
+
 case "${1:-}" in
   first-load)
     make_folder; start; load || stop "the copy wasn't loaded properly. The live apps are not affected. Copy the message above into the project thread." ;;
   reload)
     wipe; make_folder; start; load || stop "the copy wasn't loaded properly. The live apps are not affected. Copy the message above into the project thread." ;;
   apps) apps; echo; echo "TRIAL APPS READY. They use the copy on this NUC. Your live apps still use Supabase." ;;
+  standby) standby "${2:-}"; echo; echo "STANDBY ON. It copies every 15 minutes. The practice standby site is on port 8303." ;;
+  copy) need_standby; standby_tool copy ;;
+  hand-back) need_standby; standby_tool hand-back ;;
+  standby-off)
+    need_standby
+    # The NUC must be in charge, or changes made on the standby would be left behind.
+    [ "$(dc exec -T db psql -h localhost -U supabase_admin -d postgres -Atc 'select in_charge from public.standby_switch')" = nuc ] || stop "the standby is in charge. Hand back first: dk-data hand-back"
+    dc rm -sf standby practice >/dev/null 2>&1
+    dc exec -T db psql -q -h localhost -U supabase_admin -d postgres -c 'set client_min_messages = warning; drop function public.standby_state(), public.standby_take_over(); drop function public.can_save() cascade; drop table public.standby_switch' || stop "couldn't take the switch off the NUC."
+    rm -f "$CONFIG/standby-on"
+    apps; echo "The standby is off. The NUC accepts changes by itself." ;;
+  outage)
+    need_standby
+    dc stop timesheets jobs standby gateway realtime storage rest auth db
+    echo; echo "The NUC's side is off, as if it had died. Only the practice standby site is running. To end it: dk-data start" ;;
   start) start; echo "Running." ;;
   stop) dc stop ;;
-  remove) wipe; rm -f "$CONFIG/apps-on"; echo "The trial copy has been deleted. The live data and your backups are untouched." ;;
+  remove) wipe; rm -f "$CONFIG/apps-on" "$CONFIG/standby"; echo "The trial copy has been deleted. The live data and your backups are untouched." ;;
   status)
     dc ps --format 'table {{.Service}}\t{{.Status}}'
     echo
     docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' $(dc ps -q)
     echo
+    if [ -e "$CONFIG/standby-on" ]; then standby_tool status || true; echo; fi
     echo "Memory still available on the NUC: $(gb "$(available)")" ;;
   memory)
     minutes="${2:-10}"

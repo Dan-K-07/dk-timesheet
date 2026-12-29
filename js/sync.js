@@ -298,6 +298,7 @@ async function startSession(user) {
   state.syncStatus = "connecting";
   if (opened) updateSyncStatusUI(); else render();
   try {
+    await checkStandby();
     var pending = unsyncedFor(user.id);
     if (pending) {
       // Changes made on this device while offline: send them, combined with
@@ -323,7 +324,7 @@ async function startSession(user) {
   } catch (e) {
     if (await handleRefused(e)) { state.startingSession = false; return; }
     state.syncStatus = "error";
-    if (!opened) toast(OFFLINE_NOTE, 5000);
+    if (!opened && !savingPaused()) toast(OFFLINE_NOTE, 5000);
     reconnectSoon();
   }
   state.startingSession = false;
@@ -331,6 +332,7 @@ async function startSession(user) {
 }
 
 function endSession() {
+  standbyInfo = null;
   unsubscribeAll();
   clearTimeout(syncPushTimer);
   clearTimeout(syncRetryTimer);
@@ -338,6 +340,7 @@ function endSession() {
   syncPushTimer = syncRetryTimer = null;
   state.authed = state.connected = false;
   state.user = null;
+  drawStandbyBar();
   state.syncStatus = "off";
   state.documents = [];
   forgetTwoStep();

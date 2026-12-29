@@ -26,6 +26,10 @@ const googlePlacesKey = String(process.env.GOOGLE_PLACES_KEY || "").trim();
 // Optional: the public key of the NUC's own database. With it, the site gets its data from /data on its own address
 // instead of from Supabase. The Dockerfile adds the matching nginx part. See docs/nuc-data.md.
 const dataKey = String(process.env.DATA_KEY || "").trim();
+// Optional: DATA_URL is where that key's data lives, if it isn't /data (only for a practice standby).
+const dataUrl = clean(process.env.DATA_URL);
+// Optional: STANDBY_SWITCH=1 shows which side is in charge, the NUC or the standby. See docs/standby.md.
+const standbySwitch = String(process.env.STANDBY_SWITCH || "").trim() === "1";
 // Optional: TRIAL=1 puts a "Trial copy" label on every page.
 const trial = String(process.env.TRIAL || "").trim() === "1";
 if (dataKey && !isPublicKey(dataKey)) {
@@ -38,6 +42,7 @@ if (section !== "netlify" && (!/^https?:\/\//.test(timesheetsUrl) || !/^https?:\
 }
 
 function isPublicKey(key) {
+  if (/^sb_publishable_\w+/.test(key)) return true;
   try { return JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role === "anon"; } catch { return false; }
 }
 
@@ -46,7 +51,7 @@ mkdirSync(dist, { recursive: true });
 const copy = (from, to) => cpSync(join(root, from), join(dist, to), { recursive: true });
 const siteConfig =
   "/* Written by scripts/build.mjs - do not edit in dist/. */\n" +
-  "window.DK_SITE = " + JSON.stringify({ section, timesheetsUrl, jobsUrl, googleClientId, googlePlacesKey, ...(dataKey && { dataKey }) }) + ";\n";
+  "window.DK_SITE = " + JSON.stringify({ section, timesheetsUrl, jobsUrl, googleClientId, googlePlacesKey, ...(dataKey && { dataKey }), ...(dataUrl && { dataUrl }), ...(standbySwitch && { standbySwitch }) }) + ";\n";
 
 // A tiny page that sends old links (e.g. /jobs/#/jobs/J0001) to the right site, keeping the #... part.
 // Its script is a separate file because the sites don't allow scripts inside pages.
@@ -62,6 +67,8 @@ const writeRedirect = (target) => {
 if (section === "netlify") {
   // Keeps the repo's blank site-config.js files, so the links between the two stay relative.
   for (const f of ["index.html", "fonts", "css", "js", "jobs"]) copy(f, f);
+  // Only a practice or switched standby needs anything in them.
+  if (dataKey || standbySwitch) for (const f of ["js", "jobs/js"]) writeFileSync(join(dist, f, "site-config.js"), siteConfig);
 } else if (section === "timesheets") {
   copy("index.html", "index.html");
   copy("fonts", "fonts");
@@ -78,6 +85,7 @@ if (section === "netlify") {
   copy("js/sync-merge.js", "js/sync-merge.js");
   copy("js/two-step.js", "js/two-step.js");
   copy("js/offline.js", "js/offline.js");
+  copy("js/standby.js", "js/standby.js");
   mkdirSync(join(dist, "js", "vendor"), { recursive: true });
   for (const f of readdirSync(join(root, "js", "vendor"))) if (f.startsWith("supabase-")) copy("js/vendor/" + f, "js/vendor/" + f);
   const html = join(dist, "index.html");
@@ -88,8 +96,7 @@ if (section === "netlify") {
 }
 if (section !== "netlify") writeFileSync(join(dist, "js", "site-config.js"), siteConfig);
 
-if (trial && section !== "netlify") {
-  const page = join(dist, "index.html");
+for (const page of trial ? [join(dist, "index.html"), ...(section === "netlify" ? [join(dist, "jobs", "index.html")] : [])] : []) {
   // Sits just above the phone menu bar, and at the very bottom on a computer.
   const label = '<style>.trial-label{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;pointer-events:none;white-space:nowrap;padding:3px 10px;border-radius:999px;background:#b45309;color:#fff;font:600 12px/1.4 system-ui,sans-serif}@media(min-width:1000px){.trial-label{bottom:4px}}</style>' +
     '<div class="trial-label" role="note">Trial copy. Changes here aren\'t kept.</div>';

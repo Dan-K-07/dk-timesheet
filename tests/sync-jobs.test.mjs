@@ -169,3 +169,27 @@ test("signal lost straight after logging in: the account's settings and jobs are
   assert.deepEqual([server.row.data.settings.businessName, server.row.data.settings.paymentTerms], ["Made-up Sound", 14]);
   assert.deepEqual(ids(server.row.data.jobs), ["a", "b", "c"]);
 });
+
+test("while the other side is in charge, changes wait here and go up afterwards", async () => {
+  const { server, phone } = await twoDevices();
+  const writes = server.writes;
+  phone.ctx.standbyInfo = { side: "nuc", in_charge: "standby", can_save: false };
+  phone.edit((d) => d.jobs.push(job("waiting", "J0009")));
+  await phone.send();
+  assert.equal(server.writes, writes);
+  assert.equal(phone.pending(), true);
+  assert.match(phone.ctx.standbyMessage(phone.ctx.standbyInfo), /standby site is in charge/);
+  phone.ctx.standbyInfo = { side: "nuc", in_charge: "nuc", can_save: true };
+  await phone.send();
+  assert.equal(phone.pending(), false);
+  assert.ok(find(server.row.data.jobs, "waiting"));
+});
+
+test("a view-only standby doesn't log subscription payments by itself", async () => {
+  const { phone } = await twoDevices((d) => d.subscriptions.push({ id: "s1", name: "Software", amount: 10, frequency: "monthly", start: "2025-12-01", active: true }));
+  phone.ctx.standbyInfo = { side: "standby", in_charge: "nuc", can_save: false };
+  const before = phone.state.data.expenses.length;
+  phone.ctx.runSubscriptions();
+  assert.equal(phone.state.data.expenses.length, before);
+  assert.equal(phone.pending(), false);
+});

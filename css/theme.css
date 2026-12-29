@@ -464,3 +464,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .dk-theme .icon-btn { min-height: 44px; }
   .add-shift { flex: 1 0 100%; }
 }
+
+/* Which side is in charge, the NUC or the standby (js/standby.js). Sits above the phone menu bar. */
+.standby-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 44;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 14px;
+  border-radius: 12px; background: #7c2d12; color: #fff; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 20px rgba(15,18,35,0.25);
+}
+.standby-bar .btn { flex: none; background: #fff; color: #7c2d12; border-color: #fff; min-height: 36px; }
+.trial-label ~ .standby-bar { bottom: calc(104px + env(safe-area-inset-bottom)); }
+@media (min-width: 1000px) { .standby-bar, .trial-label ~ .standby-bar { bottom: 28px; } }

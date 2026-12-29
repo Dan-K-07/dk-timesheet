@@ -29,7 +29,7 @@ mkdir -p "$APP/db" "$APP/load"
 install -d -m 700 "$CONFIG"
 get() { curl -fsSL "$SOURCE/$1" -o "$2.new" && mv "$2.new" "$2" || stop "couldn't download $1."; }
 for f in compose.yml gateway.conf dk-data db/roles.sql db/jwt.sql db/realtime.sql db/privileges.sql; do get "nuc-data/$f" "$APP/$f"; done
-for f in Dockerfile load.py; do get "nuc-data/$f" "$APP/load/$f"; done
+for f in Dockerfile load.py standby.py switch.sql; do get "nuc-data/$f" "$APP/load/$f"; done
 for f in backup.py drive.py common.py; do get "backup/$f" "$APP/load/$f"; done
 install -m 755 "$APP/dk-data" /usr/local/bin/dk-data
 

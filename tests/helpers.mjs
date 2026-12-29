@@ -85,8 +85,8 @@ export function makeDevice(app, server, storage = new Map()) {
   });
   ctx.window = ctx;
   const files = app === "jobs"
-    ? ["js/sync-merge.js", "js/two-step.js", "jobs/js/core.js", "jobs/js/model.js", "jobs/js/expenses.js"]
-    : ["js/config.js", "js/storage.js", "js/utils.js", "js/settings.js", "js/sync-merge.js", "js/two-step.js", "js/sync.js"];
+    ? ["js/sync-merge.js", "js/two-step.js", "js/standby.js", "jobs/js/core.js", "jobs/js/model.js", "jobs/js/expenses.js"]
+    : ["js/config.js", "js/storage.js", "js/utils.js", "js/settings.js", "js/sync-merge.js", "js/two-step.js", "js/standby.js", "js/sync.js"];
   for (const f of files) if (existsSync(join(root, f))) vm.runInContext(readFileSync(join(root, f), "utf8"), ctx, { filename: f });
   Object.assign(ctx, {
     render() { device.renders = (device.renders || 0) + 1; }, toast: (m) => device.toasts.push(m), updateSaveBar() {}, formChanged: () => false, catchUpJobCharges() {},
