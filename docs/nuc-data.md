@@ -31,6 +31,8 @@ Run the same command again to update the `dk-data` tool. It keeps the copy that'
 
 **Order matters:** add both addresses to the Access application **Timesheets & Jobs** first, then add the tunnel routes. Otherwise the login page is open to everyone in between. Remove the routes when the trial is over.
 
+If an address shows Coolify's 503 page, its route is below the catch-all. See the tunnel note in `self-hosting.md`.
+
 **How a site finds its data:** built with `DATA_KEY` (the NUC database's *public* key), a site uses `/data` on its own address, and nginx passes that to the database (`nginx/data.conf`). Without `DATA_KEY` it uses Supabase, as the live sites do. The build refuses any key that isn't the public one.
 
 ## Commands
