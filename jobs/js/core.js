@@ -7,7 +7,7 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.17.1"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.18.0"; // bump this whenever you change the Jobs app
 var HOSTED_DATA_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 // A site built with a DATA_KEY uses the NUC's own database, at /data on its own address.
 var NUC_DATA_KEY = (window.DK_SITE && window.DK_SITE.dataKey) || "";

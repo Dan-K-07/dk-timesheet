@@ -537,3 +537,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Hours, worked and pay under the entry form: each stays in one piece */
 .fp { white-space: nowrap; margin-right: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A very long word, email or web address wraps instead of stretching the page.
+   Tables keep whole words; so do buttons, tags and figures. */
+.dk-theme .main-inner .card, .dk-theme .doc-sheet, .dk-theme .page-h1, .dk-theme .back-link { overflow-wrap: anywhere; min-width: 0; }
+.dk-theme .main-inner :is(table, .btn, .tag, .mini-tag, .chip, .lr-end, .num, .mono, .ds-title, label) { overflow-wrap: break-word; }
