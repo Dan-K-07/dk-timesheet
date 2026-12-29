@@ -199,7 +199,7 @@ function drivingMiles(from, to) {
   });
 }
 
-/* ---------- The Log / Amend Journey popup ---------- */
+/* ---------- The Log / Edit Journey popup ---------- */
 // What you charge a client per mile: your Settings rate, or the HMRC rate.
 function mileageChargeRate(dateIso) {
   var s = state.data.settings;
@@ -212,7 +212,7 @@ function openJourney(m, jobId) {
   var jobOpts = jobOptions("No job selected").map(function (o) { return '<option value="' + attr(o.value) + '"' + (o.value === (m.jobId || "") ? " selected" : "") + '>' + escapeHtml(o.label) + '</option>'; }).join("");
   var ret = m.trip !== "single";
   showModal({
-    title: editing ? "Amend Journey" : "Log Journey",
+    title: editing ? "Edit Journey" : "Log Journey",
     body: '<div class="modal-form journey-form" id="journeyForm">' +
       field("Link to job (optional)", '<select class="field-input" id="jJob">' + jobOpts + '</select>') +
       '<div class="j-grid3">' +
@@ -220,7 +220,7 @@ function openJourney(m, jobId) {
         field("End date", '<input type="date" class="field-input" id="jEnd" value="' + attr(m.endDate || m.date) + '">') +
         field("Description", '<input class="field-input" id="jDesc" value="' + attr(journeyDesc(m)) + '" placeholder="e.g. Get out…">') +
       '</div>' +
-      '<div class="j-grid2">' +
+      '<div class="j-grid2 j-places">' +
         field("Start location", '<div class="place-wrap"><input class="field-input" id="jFrom" autocomplete="off" value="' + attr(m.from) + '" placeholder="Postcode or place…"><div class="place-list" id="jFromList"></div></div>') +
         field("End location", '<div class="place-wrap"><input class="field-input" id="jTo" autocomplete="off" value="' + attr(m.to) + '" placeholder="Postcode, venue or address…"><div class="place-list" id="jToList"></div></div>') +
       '</div>' +

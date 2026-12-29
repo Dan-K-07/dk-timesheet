@@ -7,17 +7,17 @@
   --line: #E3D9C3;
   --accent: #B8631E;
   --accent-ink: #FFFFFF;
-  --warehouse: #3E6C99;
+  --warehouse: #3D6B98;
   --warehouse-bg: #E3EAF2;
-  --onsite: #B8631E;
+  --onsite: #9A5319;
   --onsite-bg: #F5E4D2;
-  --holiday: #3F8F70;
+  --holiday: #33745B;
   --holiday-bg: #DFEFE7;
   --sick: #A5424B;
   --sick-bg: #F3DEE0;
-  --off: #7A7468;
+  --off: #69645A;
   --off-bg: #EAE5D9;
-  --toil: #7B5EA7;
+  --toil: #7659A2;
   --toil-bg: #ECE6F5;
   --danger: #A5424B;
   --shadow: 0 1px 2px rgba(40,30,10,0.08), 0 4px 14px rgba(40,30,10,0.06);
@@ -211,7 +211,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .settings-help { font-size: 13px; color: var(--ink-dim); margin: 0 0 12px; }
 .settings-options { display: flex; flex-direction: column; gap: 2px; }
 .settings-option {
-  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px;
   border-radius: var(--radius-tag); cursor: pointer;
 }
 .settings-option:hover { background: var(--panel-2); }
@@ -253,7 +253,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .exp-pos { color: var(--holiday); }
 .exp-table .exp-name-cell { font-weight: 500; max-width: 220px; }
 .exp-note { font-size: 12px; color: var(--ink-dim); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
-.exp-table tr.exp-paused td:not(.actions-cell) { opacity: 0.55; }
+.exp-table tr.exp-paused td:not(.actions-cell) { color: var(--ink-dim); }
 .exp-year-select { width: auto; min-width: 150px; }
 .category-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
 .category-row .field-input { flex: 1; min-width: 0; max-width: 260px; }
@@ -411,7 +411,7 @@ select, .field-input {
 .toil-split { font-size: 12.5px; color: var(--ink-dim); margin-top: 6px; }
 .toil-badge { font-size: 11px; font-weight: 600; color: var(--t-toil); white-space: nowrap; }
 .toil-neg { color: var(--danger); }
-.toil-day-field { display: block; max-width: 360px; }
+.salary-field.toil-day-field { display: block; max-width: 360px; }
 .toil-day-field input { margin-top: 4px; }
 /* Pop-up (import clashes) */
 .ts-modal-scrim { overscroll-behavior: contain; position: fixed; inset: 0; z-index: 60; background: rgba(15,18,35,0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }

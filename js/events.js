@@ -27,9 +27,82 @@ function attachGateEvents() {
   });
 }
 
+/* ---------- Moving between pages ----------
+   Each page has its own address (#/log, #/leave...), so the browser's Back
+   button goes to the page before, and refreshing stays where you are. */
+function pageFromAddress() {
+  var key = (location.hash.match(/^#\/(\w+)$/) || [])[1];
+  return NAV_TABS.some(function (t) { return t.key === key; }) ? key : "";
+}
+// Returns false, and stays put, if a form has changes that would be lost.
+function openPage(tab) {
+  if (tab === state.tab) return true;
+  if (formInTheWay()) return false;
+  state.tab = tab;
+  try { history.pushState(null, "", "#/" + tab); } catch (e) {}
+  return true;
+}
+function formInTheWay() {
+  if (!openFormChanged()) return false;
+  toast("Save or cancel the open form first.");
+  var form = document.querySelector(".entry-form");
+  if (form) form.scrollIntoView({ block: "center" });
+  return true;
+}
+window.addEventListener("popstate", function () {
+  if (!state.authed) return;
+  var tab = pageFromAddress() || "summary";
+  if (tab === state.tab) return;
+  // Back, with a form part filled in: put the address back and keep the form.
+  if (formInTheWay()) { try { history.pushState(null, "", "#/" + state.tab); } catch (e) {} return; }
+  state.tab = tab;
+  state.navOpen = false;
+  render();
+  window.scrollTo(0, 0);
+});
+/* These redraw All Data, which would clear a form you're part way through. */
+var CLEARS_FORM = "[data-edit], [data-copy], [data-log-page], [data-goto-docs], .row-check, #selectAllChk, #addBtn, #addShiftBtn, #sortBtn, " +
+  "#addExpenseBtn, [data-exp-edit], [data-exp-toggle], [data-exp-mode]";
+document.addEventListener("click", function (ev) {
+  var el = ev.target.closest && ev.target.closest(CLEARS_FORM);
+  if (el && formInTheWay()) { ev.preventDefault(); ev.stopPropagation(); }
+}, true);
+document.addEventListener("change", function (ev) {
+  var el = ev.target;
+  if (!el.matches || !el.matches("#filterMonth, #filterType, #expYearSelect") || !formInTheWay()) return;
+  ev.stopPropagation();
+  for (var i = 0, at = 0; i < el.options.length; i++) if (el.options[i].defaultSelected) at = i;
+  el.selectedIndex = at;
+}, true);
+/* Enter saves, from any box in an entry, expense or copy form (same as the
+   popups in Jobs). A held-down key is ignored, so the Enter that opens a form
+   can't also save it. */
+document.addEventListener("keydown", function (ev) {
+  if (ev.key !== "Enter" || ev.repeat || ev.isComposing || ev.shiftKey || ev.altKey) return;
+  var box = ev.target, form = box.closest && box.closest(".entry-form");
+  if (!form || !box.matches("input, select")) return;
+  var save = form.querySelector("#saveEntry, #saveExpense, #copySave");
+  if (!save) return;
+  ev.preventDefault();
+  // A date or time only part typed reads as empty, so it would save as blank.
+  var part = Array.prototype.filter.call(form.querySelectorAll("input"), function (i) { return i.validity.badInput; })[0];
+  if (part) { toast("Finish or clear this box first."); part.focus(); return; }
+  save.click();
+});
+// The phone's More menu. Slides over the page without redrawing it.
+function setNavOpen(open) {
+  if (state.navOpen === open) return;
+  state.navOpen = open;
+  var shell = document.querySelector(".shell"), btn = document.getElementById("navOpenBtn");
+  if (shell) shell.classList.toggle("nav-open", open);
+  if (!btn) return;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) { var on = document.querySelector(".sidebar .nav-link.active"); if (on) on.focus({ preventScroll: true }); } else btn.focus({ preventScroll: true });
+}
+document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && state.navOpen) setNavOpen(false); });
+
 function attachEvents() {
-  var themeBtn = document.getElementById("themeToggle");
-  if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+  bindIf("themeToggle", "click", toggleTheme);
 
   bindIf("logoutBtn", "click", function () {
     var msg = "Log out? Your data is taken off this browser and comes back when you log in again.";
@@ -38,20 +111,27 @@ function attachEvents() {
   });
 
   document.querySelectorAll("[data-tab]").forEach(function (btn) {
-    btn.addEventListener("click", function () { state.tab = btn.getAttribute("data-tab"); state.navOpen = false; render(); window.scrollTo(0, 0); });
+    btn.addEventListener("click", function () {
+      setNavOpen(false);
+      if (openPage(btn.getAttribute("data-tab"))) { render(); window.scrollTo(0, 0); }
+    });
   });
-  bindIf("navOpenBtn", "click", function () { state.navOpen = true; render(); });
-  bindIf("navScrim", "click", function () { state.navOpen = false; render(); });
+  bindIf("navOpenBtn", "click", function () { setNavOpen(true); });
+  bindIf("navScrim", "click", function () { setNavOpen(false); });
   attachSettingsEvents();
   attachExpenseEvents();
   attachLeaveEvents();
 
   bindIf("addBtn", "click", function () { state.adding = true; state.editingId = null; state.copyingId = null; render(); scrollToForm(); });
+  bindIf("toolsBtn", "click", function () {
+    var open = document.getElementById("tools").classList.toggle("open");
+    document.getElementById("toolsBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  });
   bindIf("addShiftBtn", "click", function () {
-    state.tab = "log"; state.adding = true; state.editingId = state.copyingId = null;
+    openPage("log"); state.adding = true; state.editingId = state.copyingId = null;
     render(); window.scrollTo(0, 0); scrollToForm();
   });
-  bindIf("emptyAdd", "click", function () { state.tab = "log"; state.adding = true; render(); scrollToForm(); });
+  bindIf("emptyAdd", "click", function () { openPage("log"); state.adding = true; render(); scrollToForm(); });
   bindIf("emptyImport", "click", function () { document.getElementById("fileInput").click(); });
   bindIf("importBtn", "click", function () { document.getElementById("fileInput").click(); });
   bindIf("templateBtn", "click", function () { withXLSX(downloadImportTemplate); });
@@ -106,23 +186,6 @@ function attachEvents() {
     toast(trimmed ? "Saved. " + (vals.toilHrs ? "TOIL cut to the " + fmtHours(vals.toilHrs) + " of overtime." : "No overtime left, so no TOIL is banked.") : "Saved.", trimmed ? 5000 : 0);
   });
 
-  // Enter in the entry form: a new entry moves on to the next box and adds
-  // the entry from Notes (or the TOIL box); editing an entry saves straight away.
-  var entryForm = document.getElementById("entryForm");
-  if (entryForm) entryForm.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Enter" || ev.isComposing || ev.shiftKey || ev.altKey) return;
-    var t = ev.target;
-    if (!t.id || t.tagName === "BUTTON" || t.tagName === "TEXTAREA") return;
-    var save = document.getElementById("saveEntry");
-    if (!save) return;
-    ev.preventDefault();
-    var editing = !!save.getAttribute("data-existing-id");
-    var order = ["f_date", "f_start", "f_end", "f_break", "f_rate", "f_type", "f_notes"];
-    var at = order.indexOf(t.id);
-    if (editing || at === -1 || at === order.length - 1) { save.click(); return; }
-    var next = document.getElementById(order[at + 1]);
-    if (next) { next.focus(); if (next.select && next.type !== "date" && next.type !== "time" && next.tagName !== "SELECT") next.select(); }
-  });
   var contBox = document.getElementById("f_cont");
   if (contBox) contBox.addEventListener("change", function () { contBox.dataset.touched = "1"; updatePreview(); });
   ["f_date","f_start","f_end","f_break","f_rate","f_type","f_toil"].forEach(function (id) {
@@ -148,7 +211,6 @@ function attachEvents() {
   document.querySelectorAll(".day-row").forEach(function (row) {
     row.addEventListener("click", function (ev) {
       if (!window.matchMedia("(max-width: 767px)").matches || ev.target.closest("button, input, a")) return;
-      if (openFormChanged()) { toast("Save or cancel the open form first."); return; }
       row.querySelector("[data-edit]").click();
     });
   });
@@ -236,7 +298,7 @@ function attachEvents() {
   });
   document.querySelectorAll("[data-goto-docs]").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      state.tab = "docs";
+      if (!openPage("docs")) return;
       state.docFilterDate = btn.getAttribute("data-goto-docs");
       render();
     });
@@ -484,7 +546,13 @@ function toggleTheme() {
   var next = current === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
   try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-  render();
+  // Only the button changes, so a form you're part way through isn't cleared.
+  var btn = document.getElementById("themeToggle"), dark = isDarkMode();
+  if (btn) {
+    btn.innerHTML = navIcon(dark ? "sun" : "moon");
+    btn.title = dark ? "Light mode" : "Dark mode";
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  }
   syncThemeColor();
 }
 

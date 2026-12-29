@@ -2,6 +2,7 @@
 
 /* ============ Init ============ */
 load();
+state.tab = pageFromAddress() || state.tab;
 render();
 syncThemeColor();
 initAuth();
