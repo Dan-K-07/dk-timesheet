@@ -4,12 +4,15 @@
 # Left out because the apps don't use them: edge functions, image resizing,
 # connection pooler, log collection, admin screens (Studio).
 #
-# Nothing is published: no ports, and the network has no way out to the internet.
+# The database and its helpers publish no ports, and their network has no way out
+# to the internet. The two trial sites (only after `dk-data apps`) can be reached
+# from the NUC itself, where the Cloudflare tunnel runs, and can only see the gateway.
 name: dk-data
 
 networks:
   default:
     internal: true
+  front: {}
 
 volumes:
   db-config:
@@ -170,6 +173,9 @@ services:
     <<: *common
     image: nginx:1.27-alpine
     mem_limit: 64m
+    networks:
+      default: {}
+      front: { aliases: [dk-data-gateway] }
     depends_on:
       auth: { condition: service_healthy }
       rest: { condition: service_healthy }
@@ -182,3 +188,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # The trial versions of both apps, built by `dk-data apps`.
+  timesheets: &site
+    <<: *common
+    image: dk-trial-timesheets:local
+    pull_policy: never
+    profiles: [apps]
+    mem_limit: 64m
+    networks: [front]
+    ports: ["127.0.0.1:8301:80"]
+    depends_on: { gateway: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  jobs:
+    <<: *site
+    image: dk-trial-jobs:local
+    ports: ["127.0.0.1:8302:80"]

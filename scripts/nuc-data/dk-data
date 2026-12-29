@@ -10,6 +10,7 @@ usage() {
   cat <<'T'
 dk-data status        what is running and how much memory it uses
 dk-data memory        watch for 10 minutes and show the lowest free memory
+dk-data apps          build and start the trial versions of both apps (again = newest version)
 dk-data reload        empty the copy and load a brand new backup into it
 dk-data stop          stop it (the copy is kept)
 dk-data start         start it again
@@ -19,7 +20,8 @@ T
 stop() { echo; echo "STOPPED: $*"; exit 1; }
 [ "$(id -u)" = 0 ] || stop "run this as root (put sudo in front)."
 
-dc() { DATA_DIR="$DATA" docker compose --project-directory "$APP" --env-file "$CONFIG/settings" -f "$APP/compose.yml" "$@"; }
+# The trial apps are only included once `dk-data apps` has made them.
+dc() { local p=""; [ ! -e "$CONFIG/apps-on" ] || p=apps; COMPOSE_PROFILES="$p" DATA_DIR="$DATA" docker compose --project-directory "$APP" --env-file "$CONFIG/settings" -f "$APP/compose.yml" "$@"; }
 available() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
 gb() { awk -v m="$1" 'BEGIN {printf "%.1f GB", m/1024}'; }
 
@@ -52,14 +54,40 @@ load() {
     -v "$secret:/run/encryption-password:ro" -v "$BACKUPS:/backups:ro" dk-data-load:local "$newest" || return 1
 }
 
+apps() {
+  local ref="${DK_DATA_REF:-main}" work key site
+  [ -f "$DATA/THIS-IS-A-COPY" ] || stop "there's no trial copy on this machine."
+  key="$(sed -n 's/^ANON_KEY=//p' "$CONFIG/settings")"
+  work="$(mktemp -d /tmp/dk-apps.XXXXXX)"
+  trap "rm -rf '$work'" EXIT
+  echo "Downloading the apps..."
+  curl -fsSL "${DK_APPS_SOURCE:-https://codeload.github.com/Dan-K-07/dk-timesheet/tar.gz/$ref}" | tar -xz --strip-components=1 -C "$work" || stop "couldn't download the apps."
+  for site in timesheets jobs; do
+    echo "Building the trial $site site..."
+    docker build -q -t "dk-trial-$site:local" --build-arg SITE_SECTION="$site" --build-arg TRIAL=1 --build-arg DATA_KEY="$key" \
+      --build-arg TIMESHEETS_URL=https://timesheets-trial.dkevent.co.uk --build-arg JOBS_URL=https://jobs-trial.dkevent.co.uk \
+      "$work" >/dev/null || stop "the $site site didn't build. The live apps are not affected."
+  done
+  touch "$CONFIG/apps-on"
+  start
+  # Through each site to the database: a data request with no login must be refused, not missing.
+  for site in timesheets:8301 jobs:8302; do
+    curl -fsS -o /dev/null "http://127.0.0.1:${site#*:}/" || stop "the ${site%:*} site isn't answering."
+    curl -fsS -o /dev/null -H "apikey: $key" "http://127.0.0.1:${site#*:}/data/auth/v1/health" || stop "the ${site%:*} site can't reach the NUC's database."
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${site#*:}/data/storage/v1/object/receipts/x")" != 200 ] || stop "the ${site%:*} site gave out a file without a login."
+    echo "  ${site%:*}: working on this machine, port ${site#*:}"
+  done
+}
+
 case "${1:-}" in
   first-load)
     make_folder; start; load || stop "the copy wasn't loaded properly. The live apps are not affected. Copy the message above into the project thread." ;;
   reload)
     wipe; make_folder; start; load || stop "the copy wasn't loaded properly. The live apps are not affected. Copy the message above into the project thread." ;;
+  apps) apps; echo; echo "TRIAL APPS READY. They use the copy on this NUC. Your live apps still use Supabase." ;;
   start) start; echo "Running." ;;
   stop) dc stop ;;
-  remove) wipe; echo "The trial copy has been deleted. The live data and your backups are untouched." ;;
+  remove) wipe; rm -f "$CONFIG/apps-on"; echo "The trial copy has been deleted. The live data and your backups are untouched." ;;
   status)
     dc ps --format 'table {{.Service}}\t{{.Status}}'
     echo
