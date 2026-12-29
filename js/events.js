@@ -74,6 +74,21 @@ document.addEventListener("change", function (ev) {
   for (var i = 0, at = 0; i < el.options.length; i++) if (el.options[i].defaultSelected) at = i;
   el.selectedIndex = at;
 }, true);
+/* Enter saves, from any box in an entry, expense or copy form (same as the
+   popups in Jobs). A held-down key is ignored, so the Enter that opens a form
+   can't also save it. */
+document.addEventListener("keydown", function (ev) {
+  if (ev.key !== "Enter" || ev.repeat || ev.isComposing || ev.shiftKey || ev.altKey) return;
+  var box = ev.target, form = box.closest && box.closest(".entry-form");
+  if (!form || !box.matches("input, select")) return;
+  var save = form.querySelector("#saveEntry, #saveExpense, #copySave");
+  if (!save) return;
+  ev.preventDefault();
+  // A date or time only part typed reads as empty, so it would save as blank.
+  var part = Array.prototype.filter.call(form.querySelectorAll("input"), function (i) { return i.validity.badInput; })[0];
+  if (part) { toast("Finish or clear this box first."); part.focus(); return; }
+  save.click();
+});
 // The phone's More menu. Slides over the page without redrawing it.
 function setNavOpen(open) {
   if (state.navOpen === open) return;
@@ -171,23 +186,6 @@ function attachEvents() {
     toast(trimmed ? "Saved. " + (vals.toilHrs ? "TOIL cut to the " + fmtHours(vals.toilHrs) + " of overtime." : "No overtime left, so no TOIL is banked.") : "Saved.", trimmed ? 5000 : 0);
   });
 
-  // Enter in the entry form: a new entry moves on to the next box and adds
-  // the entry from Notes (or the TOIL box); editing an entry saves straight away.
-  var entryForm = document.getElementById("entryForm");
-  if (entryForm) entryForm.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Enter" || ev.isComposing || ev.shiftKey || ev.altKey) return;
-    var t = ev.target;
-    if (!t.id || t.tagName === "BUTTON" || t.tagName === "TEXTAREA") return;
-    var save = document.getElementById("saveEntry");
-    if (!save) return;
-    ev.preventDefault();
-    var editing = !!save.getAttribute("data-existing-id");
-    var order = ["f_date", "f_start", "f_end", "f_break", "f_rate", "f_type", "f_notes"];
-    var at = order.indexOf(t.id);
-    if (editing || at === -1 || at === order.length - 1) { save.click(); return; }
-    var next = document.getElementById(order[at + 1]);
-    if (next) { next.focus(); if (next.select && next.type !== "date" && next.type !== "time" && next.tagName !== "SELECT") next.select(); }
-  });
   var contBox = document.getElementById("f_cont");
   if (contBox) contBox.addEventListener("change", function () { contBox.dataset.touched = "1"; updatePreview(); });
   ["f_date","f_start","f_end","f_break","f_rate","f_type","f_toil"].forEach(function (id) {
