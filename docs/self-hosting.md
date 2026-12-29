@@ -37,6 +37,7 @@ Domains use **http://**. Cloudflare does HTTPS; https here causes a redirect loo
 
 ## Cloudflare
 - Tunnel `nuc-server`: published application routes `timesheets` and `jobs` on `dkevent.co.uk`, type HTTP, URL `localhost:80` (same tunnel as Sky Spark, no new `cloudflared`).
+- The tunnel also has a catch-all route, `*.dkevent.co.uk` to `localhost:80`. Routes are checked from the top, so **keep the catch-all at the bottom**. A new route below it is never reached, and shows Coolify's 503 page instead.
 - Access: application **Timesheets & Jobs** covering both hostnames, policy **Dan only** (Allow, one email), one-time PIN, separate from Sky Spark's.
 - Don't touch the email DNS records (MX/SPF/DKIM/DMARC/autodiscover): keep them DNS only.
 
