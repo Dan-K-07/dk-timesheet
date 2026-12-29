@@ -716,6 +716,8 @@ function formPreviewText(e, existingId) {
   var out = (same.length ? '<div class="form-note">Already logged for this day: ' + same.map(function (x) {
     return escapeHtml([x.start || x.end ? (x.start || "?") + "\u2013" + (x.end || "?") : "", x.type].filter(Boolean).join(" ") || "an entry");
   }).join(", ") + '. This adds another.</div>' : "") + 'Hours: <b>' + fmtHours(hours) + '</b> &nbsp; Worked: <b>' + fmtHours(hw) + '</b> &nbsp; Pay: <b>' + fmtPay(pay) + '</b>';
+  var clocks = clockChangeNote(e);
+  if (clocks) out += '<div class="form-note">' + clocks + '</div>';
   if (e.type === "TOIL") {
     // Balance left after this TOIL day (not counting the entry being edited twice).
     var others = state.entries.filter(function (x) { return x.id !== existingId; });

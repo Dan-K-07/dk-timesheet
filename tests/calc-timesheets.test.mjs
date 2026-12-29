@@ -47,13 +47,47 @@ test("an overnight shift belongs to the day it starts", () => {
   // Sunday night into Monday: all overtime.
   assert.deepEqual(one(shift("2026-06-14", "22:00", "06:00")), [8, 7.5, 112.5, 7.5]);
 });
-test("as it is now: clock-change nights are counted by the times typed in", () => {
-  // Really 7 hours: clocks go forward at 01:00 on 29 March 2026.
-  assert.equal(one(shift("2026-03-28", "22:00", "06:00", { breakHrs: "" }))[0], 8);
-  assert.equal(one(shift("2026-03-29", "00:00", "08:00", { breakHrs: "" }))[0], 8);
-  // Really 9 hours: clocks go back at 02:00 on 25 October 2026.
-  assert.equal(one(shift("2026-10-24", "22:00", "06:00", { breakHrs: "" }))[0], 8);
-  assert.equal(one(shift("2026-10-25", "00:00", "08:00", { breakHrs: "" }))[0], 8);
+// Dan's rule (29 Dec 2026): always paid for the hours actually worked.
+const hoursOn = (date, start, end) => one(shift(date, start, end, { breakHrs: "" }))[0];
+test("clocks go forward: a shift across 01:00-02:00 is an hour shorter", () => {
+  // Clocks go forward at 01:00 on 29 March 2026.
+  assert.equal(hoursOn("2026-03-28", "22:00", "06:00"), 7);
+  assert.equal(hoursOn("2026-03-29", "00:00", "08:00"), 7);
+  // Pay, break and Sunday overtime follow the actual hours.
+  assert.deepEqual(one(shift("2026-03-29", "00:00", "08:00")), [7, 6.5, 97.5, 6.5]);
+  // Not across the change: as typed.
+  assert.equal(hoursOn("2026-03-28", "17:00", "01:00"), 8);
+  assert.equal(hoursOn("2026-03-29", "02:00", "10:00"), 8);
+  assert.equal(hoursOn("2026-03-29", "22:00", "06:00"), 8);
+  assert.equal(hoursOn("2026-03-27", "22:00", "06:00"), 8);
+  // Times inside the hour that doesn't exist never give minus hours.
+  assert.equal(hoursOn("2026-03-29", "01:30", "02:00"), 0);
+  assert.equal(hoursOn("2026-03-28", "22:00", "01:30"), 3);
+});
+test("clocks go back: a shift across 01:00-02:00 is an hour longer", () => {
+  // Clocks go back at 02:00 on 25 October 2026.
+  assert.equal(hoursOn("2026-10-24", "22:00", "06:00"), 9);
+  assert.equal(hoursOn("2026-10-25", "00:00", "08:00"), 9);
+  assert.deepEqual(one(shift("2026-10-25", "00:00", "08:00")), [9, 8.5, 127.5, 8.5]);
+  // Not across the change: as typed.
+  assert.equal(hoursOn("2026-10-24", "08:45", "00:45"), 16);
+  assert.equal(hoursOn("2026-10-25", "02:00", "10:00"), 8);
+  assert.equal(hoursOn("2026-10-25", "22:00", "06:00"), 8);
+  // 01:30 happens twice; the first one is meant, so a split shift still adds up.
+  assert.equal(hoursOn("2026-10-24", "22:00", "01:30") + hoursOn("2026-10-25", "01:30", "06:00"), 9);
+});
+test("clock changes land on the last Sunday of March and October every year", () => {
+  const { clockChangeOn } = timesheet([]);
+  for (const d of ["2023-03-26", "2024-03-31", "2025-03-30", "2027-03-28"]) assert.equal(clockChangeOn(d), -1, d);
+  for (const d of ["2023-10-29", "2024-10-27", "2025-10-26", "2027-10-31"]) assert.equal(clockChangeOn(d), 1, d);
+  for (const d of ["2026-03-22", "2026-03-30", "2026-10-18", "2026-10-31", "2026-05-31", ""]) assert.equal(clockChangeOn(d), 0, d);
+});
+test("the entry form says why the hours differ from the times", () => {
+  const app = timesheet([]), note = (date, start, end) => app.clockChangeNote({ date, start, end });
+  assert.match(note("2026-03-28", "22:00", "06:00"), /forward.*1 hour less/);
+  assert.match(note("2026-10-24", "22:00", "06:00"), /back.*1 hour more/);
+  assert.equal(note("2026-06-10", "22:00", "06:00"), "");
+  assert.match(app.formPreviewText(shift("2026-10-24", "22:00", "06:00")), /Clocks go back/);
 });
 test("dates next to a clock change don't slip a day", () => {
   const app = timesheet([]);
