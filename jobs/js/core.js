@@ -7,9 +7,12 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.17.0"; // bump this whenever you change the Jobs app
-var SUPABASE_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
-var SUPABASE_ANON_KEY = "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
+var JOBS_VERSION = "2.17.1"; // bump this whenever you change the Jobs app
+var HOSTED_DATA_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
+// A site built with a DATA_KEY uses the NUC's own database, at /data on its own address.
+var NUC_DATA_KEY = (window.DK_SITE && window.DK_SITE.dataKey) || "";
+var SUPABASE_URL = NUC_DATA_KEY ? location.origin + "/data" : HOSTED_DATA_URL;
+var SUPABASE_ANON_KEY = NUC_DATA_KEY || "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
 var THEME_KEY = "dk_timesheet_theme_v1";       // shared with the timesheet
 var DATA_KEY = "dk_jobs_data_v1";

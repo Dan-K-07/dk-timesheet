@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets up a trial copy of the database on the NUC and checks it. The live apps
-# keep using Supabase and aren't touched. Safe to run again. See docs/nuc-data.md.
+# keep using Supabase and aren't touched. Run again, it only updates the tool. See docs/nuc-data.md.
 set -euo pipefail
 REF="${DK_DATA_REF:-main}"
 SOURCE="${DK_DATA_SOURCE:-https://raw.githubusercontent.com/Dan-K-07/dk-timesheet/$REF/scripts}"
@@ -13,7 +13,9 @@ stop() { echo; echo "STOPPED: $*"; exit 1; }
 for c in docker curl openssl; do command -v "$c" >/dev/null || stop "$c isn't installed on this machine."; done
 docker compose version >/dev/null 2>&1 || stop "docker compose isn't installed on this machine."
 [ -s /etc/dk-backup/settings ] || stop "the nightly backup isn't set up on this machine."
-[ ! -e "$DATA" ] || stop "there's already a copy here. Use: dk-data status, or dk-data reload"
+[ ! -e "$DATA" ] || [ -f "$DATA/THIS-IS-A-COPY" ] || stop "$DATA isn't marked as a trial copy, so nothing was changed."
+
+if [ ! -e "$DATA" ]; then
 
 echo "Checking the NUC..."
 memory=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
@@ -21,6 +23,7 @@ space=$(df -Pm /var/lib | awk 'NR==2 {print $4}')
 echo "  Memory available: $memory MB. Disk free: $space MB."
 [ "$memory" -ge 3500 ] || stop "less than 3.5 GB of memory is available."
 [ "$space" -ge 15000 ] || stop "less than 15 GB of disk is free."
+fi
 
 mkdir -p "$APP/db" "$APP/load"
 install -d -m 700 "$CONFIG"
@@ -29,6 +32,11 @@ for f in compose.yml gateway.conf dk-data db/roles.sql db/jwt.sql db/realtime.sq
 for f in Dockerfile load.py; do get "nuc-data/$f" "$APP/load/$f"; done
 for f in backup.py drive.py common.py; do get "backup/$f" "$APP/load/$f"; done
 install -m 755 "$APP/dk-data" /usr/local/bin/dk-data
+
+if [ -e "$DATA" ]; then
+  echo "The dk-data command is up to date. The copy already here was kept."
+  exit 0
+fi
 
 # Passwords and keys for the NUC's own database. Made here, never shown.
 if [ ! -s "$CONFIG/settings" ]; then

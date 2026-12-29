@@ -23,9 +23,22 @@ const jobsUrl = clean(process.env.JOBS_URL);
 const googleClientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
 // Optional: Google Places key for the Venue search (browser key, locked to the jobs site in Google Cloud).
 const googlePlacesKey = String(process.env.GOOGLE_PLACES_KEY || "").trim();
+// Optional: the public key of the NUC's own database. With it, the site gets its data from /data on its own address
+// instead of from Supabase. The Dockerfile adds the matching nginx part. See docs/nuc-data.md.
+const dataKey = String(process.env.DATA_KEY || "").trim();
+// Optional: TRIAL=1 puts a "Trial copy" label on every page.
+const trial = String(process.env.TRIAL || "").trim() === "1";
+if (dataKey && !isPublicKey(dataKey)) {
+  console.error("DATA_KEY must be the public (anon) key. Never put any other key in the site.");
+  process.exit(1);
+}
 if (section !== "netlify" && (!/^https?:\/\//.test(timesheetsUrl) || !/^https?:\/\//.test(jobsUrl))) {
   console.error("Set TIMESHEETS_URL and JOBS_URL (e.g. https://timesheets.example.com) before building.");
   process.exit(1);
+}
+
+function isPublicKey(key) {
+  try { return JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role === "anon"; } catch { return false; }
 }
 
 rmSync(dist, { recursive: true, force: true });
@@ -33,7 +46,7 @@ mkdirSync(dist, { recursive: true });
 const copy = (from, to) => cpSync(join(root, from), join(dist, to), { recursive: true });
 const siteConfig =
   "/* Written by scripts/build.mjs - do not edit in dist/. */\n" +
-  "window.DK_SITE = " + JSON.stringify({ section, timesheetsUrl, jobsUrl, googleClientId, googlePlacesKey }) + ";\n";
+  "window.DK_SITE = " + JSON.stringify({ section, timesheetsUrl, jobsUrl, googleClientId, googlePlacesKey, ...(dataKey && { dataKey }) }) + ";\n";
 
 // A tiny page that sends old links (e.g. /jobs/#/jobs/J0001) to the right site, keeping the #... part.
 // Its script is a separate file because the sites don't allow scripts inside pages.
@@ -74,6 +87,14 @@ if (section === "netlify") {
   writeRedirect(jobsUrl + "/");
 }
 if (section !== "netlify") writeFileSync(join(dist, "js", "site-config.js"), siteConfig);
+
+if (trial && section !== "netlify") {
+  const page = join(dist, "index.html");
+  // Sits just above the phone menu bar, and at the very bottom on a computer.
+  const label = '<style>.trial-label{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;pointer-events:none;white-space:nowrap;padding:3px 10px;border-radius:999px;background:#b45309;color:#fff;font:600 12px/1.4 system-ui,sans-serif}@media(min-width:1000px){.trial-label{bottom:4px}}</style>' +
+    '<div class="trial-label" role="note">Trial copy. Changes here aren\'t kept.</div>';
+  writeFileSync(page, readFileSync(page, "utf8").replace("</body>", label + "\n</body>").replace("<title>", "<title>TRIAL "));
+}
 
 // Cache-busting: every local .js/.css link in the page gets ?v=<fingerprint of
 // the file>, so a changed file has a new address and no browser can keep using

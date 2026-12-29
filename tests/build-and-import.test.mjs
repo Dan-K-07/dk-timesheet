@@ -92,3 +92,36 @@ test("the NUC and Netlify send the same security headers", () => {
   assert.ok(nuc["Content-Security-Policy"]);
   assert.deepEqual(netlify, nuc);
 });
+
+// Moving the data to the NUC (docs/nuc-data.md).
+const key = (role) => ["{}", JSON.stringify({ role })].map((s) => Buffer.from(s).toString("base64url")).join(".") + ".x";
+function build(section, env) {
+  execFileSync(process.execPath, [join(root, "scripts/build.mjs"), section], { stdio: "pipe", env: { ...process.env, TIMESHEETS_URL: "https://t.example.com", JOBS_URL: "https://j.example.com", DATA_KEY: "", TRIAL: "", ...env } });
+  const file = (f) => readFileSync(join(root, "dist", f), "utf8");
+  const ctx = { location: { origin: "https://here.example.com" } };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(file("js/site-config.js") + "\n" + file(section === "jobs" ? "js/core.js" : "js/config.js").split("\n").filter((l) => /^var (HOSTED_DATA_URL|NUC_DATA_KEY|SUPABASE_)/.test(l)).join("\n"), ctx);
+  return { ctx, page: file("index.html") };
+}
+
+test("the sites use Supabase unless they're built with the NUC database's public key", () => {
+  for (const section of ["timesheets", "jobs"]) {
+    const live = build(section, {});
+    assert.match(live.ctx.SUPABASE_URL, /^https:\/\/\w+\.supabase\.co$/);
+    assert.match(live.ctx.SUPABASE_ANON_KEY, /^sb_publishable_/);
+    assert.equal(/trial/i.test(live.page), false);
+    const nuc = build(section, { DATA_KEY: key("anon"), TRIAL: "1" });
+    assert.equal(nuc.ctx.SUPABASE_URL, "https://here.example.com/data");
+    assert.equal(nuc.ctx.SUPABASE_ANON_KEY, key("anon"));
+    assert.match(nuc.page, /Trial copy\./);
+    assert.throws(() => build(section, { DATA_KEY: key("service_role") }), /public \(anon\) key/);
+  }
+});
+
+test("receipt links saved while the data was on Supabase still work from the NUC", () => {
+  const app = loadApp("jobs");
+  assert.equal(app.timesheetDocPath(app.HOSTED_DATA_URL + "/storage/v1/object/public/documents/u1/a%20b.pdf"), "u1/a b.pdf");
+  app.SUPABASE_URL = "https://here.example.com/data";
+  assert.equal(app.timesheetDocPath(app.HOSTED_DATA_URL + "/storage/v1/object/public/documents/u1/a%20b.pdf"), "u1/a b.pdf");
+});

@@ -32,9 +32,9 @@ function receiptSignedUrl(path) {
 }
 // Some imported expenses may link to a file in the timesheet's documents store,
 // using the public link from before that store was made private. Gives the
-// file's path there, or "" for any other link.
+// file's path there (the links keep the hosted address wherever the data is), or "" for any other link.
 function timesheetDocPath(url) {
-  var start = SUPABASE_URL + "/storage/v1/object/public/documents/";
+  var start = HOSTED_DATA_URL + "/storage/v1/object/public/documents/";
   if (String(url || "").indexOf(start) !== 0) return "";
   try { return decodeURIComponent(url.slice(start.length).split(/[?#]/)[0]); } catch (e) { return ""; }
 }
