@@ -170,6 +170,7 @@ function createRowSync(o) {
     var uid = o.userId();
     return inTurn(async function () {
       checkUser(uid);
+      if (savingPaused()) throw new Error("the other side is in charge"); // js/standby.js: kept here until it isn't
       loadBase(uid);
       for (var tries = 0; tries < 6; tries++) {
         var content, res;

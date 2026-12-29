@@ -7,11 +7,11 @@
    to the other.
    ===================================================================== */
 
-var JOBS_VERSION = "2.18.0"; // bump this whenever you change the Jobs app
+var JOBS_VERSION = "2.19.0"; // bump this whenever you change the Jobs app
 var HOSTED_DATA_URL = "https://axiqpqjquywvzymmzwgr.supabase.co";
 // A site built with a DATA_KEY uses the NUC's own database, at /data on its own address.
 var NUC_DATA_KEY = (window.DK_SITE && window.DK_SITE.dataKey) || "";
-var SUPABASE_URL = NUC_DATA_KEY ? location.origin + "/data" : HOSTED_DATA_URL;
+var SUPABASE_URL = NUC_DATA_KEY ? window.DK_SITE.dataUrl || location.origin + "/data" : HOSTED_DATA_URL;
 var SUPABASE_ANON_KEY = NUC_DATA_KEY || "sb_publishable_gO1jSR_OETTKmwCz-hEb3w_JUYS1tik";
 var AUTH_STORAGE_KEY = "dk_timesheet_auth_v1"; // shared with the timesheet
 var THEME_KEY = "dk_timesheet_theme_v1";       // shared with the timesheet
@@ -580,6 +580,7 @@ async function startSession(user) {
   state.authed = true; state.authError = ""; state.syncStatus = "connecting";
   if (opened) updateSyncStatusUI(); else render();
   try {
+    await checkStandby();
     var pending = unsyncedFor(user.id);
     if (pending) {
       await rowSync.push(); clearUnsynced(pending.at);
@@ -594,7 +595,7 @@ async function startSession(user) {
   } catch (e) {
     if (await handleRefused(e)) { state.startingSession = false; return; }
     state.syncStatus = "error";
-    if (!opened) toast(OFFLINE_NOTE, 5000);
+    if (!opened && !savingPaused()) toast(OFFLINE_NOTE, 5000);
     reconnectSoon();
   }
   state.startingSession = false;
@@ -603,9 +604,11 @@ async function startSession(user) {
   if (state.syncStatus === "synced") catchUpJobCharges();
 }
 function endSession() {
+  standbyInfo = null;
   if (realtimeChannel) { try { sbClient.removeChannel(realtimeChannel); } catch (e) {} realtimeChannel = null; }
   clearTimeout(syncPushTimer); clearTimeout(syncRetryTimer); clearTimeout(reconnectTimer); syncPushTimer = syncRetryTimer = null;
   state.authed = state.connected = false; state.user = null; state.syncStatus = "off"; state.authMode = "login";
+  drawStandbyBar();
   forgetTwoStep();
   // Logged out here or in another tab: the saved copy has gone, so drop the
   // one in memory (unless that tab has unsaved edits on screen).

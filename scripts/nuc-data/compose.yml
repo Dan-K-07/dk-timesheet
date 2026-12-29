@@ -208,3 +208,34 @@ services:
     <<: *site
     image: dk-trial-jobs:local
     ports: ["127.0.0.1:8302:80"]
+
+  # Copies the NUC's data to the standby, and asks it who is in charge. See docs/standby.md.
+  standby:
+    <<: *common
+    image: dk-data-load:local
+    pull_policy: never
+    profiles: [standby]
+    mem_limit: 256m
+    networks: [default, front]  # front is its way out to the internet
+    depends_on: { gateway: { condition: service_healthy } }
+    entrypoint: ["python3", "-u", "/app/standby.py"]
+    command: ["run"]
+    init: true
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      LIVE_PROJECT: ${LIVE_PROJECT:-}
+      TRIAL_COPY: ${TRIAL_COPY:-1}
+      TZ: UTC
+    volumes:
+      - ${STANDBY_SETTINGS:-/dev/null}:/run/standby:ro
+      - ${DATA_DIR}/standby:/state
+      - /var/backups/dk-handbacks:/handbacks
+
+  # A stand-in for the real standby site, for practising an outage.
+  practice:
+    <<: *site
+    image: dk-practice-standby:local
+    profiles: [standby]
+    ports: ["127.0.0.1:8303:80"]
+    depends_on: {}

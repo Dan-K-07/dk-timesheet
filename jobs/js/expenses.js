@@ -220,7 +220,7 @@ function applySubscriptions() {
 }
 // Run when the app has its data. Only saves straight away if you're not mid-edit.
 function runSubscriptions() {
-  if (hasChanges()) return;
+  if (hasChanges() || savingPaused()) return;
   var n = applySubscriptions();
   if (n) { save(); render(); toast(n + " subscription payment" + (n === 1 ? "" : "s") + " logged."); }
 }

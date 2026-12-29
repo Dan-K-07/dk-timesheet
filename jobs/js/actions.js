@@ -468,7 +468,7 @@ function syncJobCharge(line, f, before) {
 // account (settings.chargesSyncedV1), only when there are no unsaved changes.
 function catchUpJobCharges() {
   var s = state.data.settings;
-  if (s.chargesSyncedV1 || hasChanges()) return;
+  if (s.chargesSyncedV1 || hasChanges() || savingPaused()) return;
   var changed = 0;
   state.data.invoices.forEach(function (d) {
     if (d.kind !== "invoice" || d.status === "void") return;
