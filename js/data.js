@@ -10,9 +10,13 @@ function sortedEntries() {
   if (state.sortDir === "desc") arr.reverse();
   return arr;
 }
+/* With every type ticked nothing is left out, the same as none ticked, so
+   entries with no type still show. */
+function typeFilterOn() { return state.filterTypes.length > 0 && state.filterTypes.length < TYPES.length; }
 function filteredEntries() {
+  var byType = typeFilterOn();
   return sortedEntries().filter(function (e) {
-    if (state.filterType && e.type !== state.filterType) return false;
+    if (byType && state.filterTypes.indexOf(e.type) === -1) return false;
     if (state.filterMonth && monthKey(e.date) !== state.filterMonth) return false;
     return true;
   });

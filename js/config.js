@@ -61,7 +61,8 @@ var state = {
   entries: [],
   editingId: null,
   adding: false,
-  filterType: "",
+  filterTypes: [], // All Data: the ticked types; none ticked shows every type
+  typeMenuOpen: false,
   filterMonth: "",
   sortDir: "desc",
   logPage: 0, // All Data: which page of LOG_PAGE_DAYS days is showing (0 = first)

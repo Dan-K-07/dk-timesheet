@@ -479,9 +479,6 @@ function renderLog() {
   var monthSelect = '<option value="">All months</option>' + months.map(function (k) {
     return '<option value="' + k + '"' + (state.filterMonth === k ? " selected" : "") + '>' + monthLabel(k) + '</option>';
   }).join("");
-  var typeSelect = '<option value="">All types</option>' + TYPES.map(function (t) {
-    return '<option value="' + t + '"' + (state.filterType === t ? " selected" : "") + '>' + t + '</option>';
-  }).join("");
 
   var toolbar = '' +
     '<div class="log-toolbar">' +
@@ -495,7 +492,7 @@ function renderLog() {
       '</div>' +
       '<div class="filters log-filters">' +
         '<select id="filterMonth" aria-label="Month">' + monthSelect + '</select>' +
-        '<select id="filterType" aria-label="Type">' + typeSelect + '</select>' +
+        renderTypeFilter() +
         '<button class="btn btn-sm" id="sortBtn" aria-label="Sort by date, ' + (state.sortDir === "asc" ? "oldest" : "newest") + ' first">Date ' + (state.sortDir === "asc" ? "\u2191" : "\u2193") + '</button>' +
       '</div>' +
     '</div>';
@@ -529,6 +526,22 @@ function renderLog() {
     '</tr></thead><tbody>' + (rows || '<tr class="form-row"><td colspan="12" style="text-align:center;color:var(--ink-dim);padding:26px;">No entries match these filters.</td></tr>') + '</tbody></table></div>' +
     pager +
     '<p class="footnote">' + (pages.length > 1 ? LOG_PAGE_DAYS + ' days per page. ' : '') + entries.length + ' of ' + state.entries.length + ' entries match.</p>';
+}
+
+/* The Type filter: a button that opens a list of tick boxes. */
+function renderTypeFilter() {
+  var on = state.filterTypes, some = typeFilterOn();
+  var label = !some ? "All types" : on.length === 1 ? on[0] : on.length + " types";
+  function box(attrs, checked, text) {
+    return '<label class="type-option"><input type="checkbox" ' + attrs + (checked ? " checked" : "") + '> ' + text + '</label>';
+  }
+  return '<div class="type-filter" id="typeFilter">' +
+    '<button type="button" class="field-input type-filter-btn" id="typeFilterBtn" aria-expanded="' + (state.typeMenuOpen ? "true" : "false") + '" aria-controls="typeMenu" aria-label="Type: ' + (some ? on.join(", ") : label) + '">' +
+      '<span>' + label + '</span>' + navIcon("chevron") + '</button>' +
+    '<div class="type-menu" id="typeMenu" role="group" aria-label="Types to show"' + (state.typeMenuOpen ? "" : " hidden") + '>' +
+      box('id="typeAll"', !some, "All types") +
+      TYPES.map(function (t) { return box('data-type-filter="' + t + '"', on.indexOf(t) !== -1, t); }).join("") +
+    '</div></div>';
 }
 
 /* Page buttons under (and over) All Data: ‹ 1 2 3 … 10 ›, plus the dates
