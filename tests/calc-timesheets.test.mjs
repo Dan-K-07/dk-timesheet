@@ -143,7 +143,7 @@ test("the normal day comes from Settings, and 0 turns overtime off", () => {
   assert.equal(one(e(), { dailyHours: 0 })[3], 0);
 });
 test("holiday, sick and off days are paid by their hours, with no overtime", () => {
-  for (const type of ["Holiday", "TOIL", "Sick", "Off"]) assert.deepEqual(one(shift("2026-06-13", "09:00", "19:30", { type })), [10.5, 10, 150, 0], type);
+  for (const type of ["Holiday", "Bank Holiday", "TOIL", "Sick", "Off"]) assert.deepEqual(one(shift("2026-06-13", "09:00", "19:30", { type })), [10.5, 10, 150, 0], type);
 });
 
 /* ---- TOIL and holiday ---- */
@@ -196,6 +196,32 @@ test("holiday comes off the year's days, bank holidays come off their own", () =
   assert.equal(y.holLeftH / 8, 18.5);
   assert.deepEqual([y.hol.taken / 8, y.hol.booked / 8, y.bankLeft], [1.5, 1, 7]);
   assert.equal(y.toilBalance, 0); // 2025's 2.5 hours stay in 2025
+});
+test("a Bank Holiday entry comes off the bank holidays, whatever its date", () => {
+  const off = (date, type) => shift(date, "09:00", "17:30", { type });
+  const app = timesheet([off("2027-01-01", "Bank Holiday"), off("2027-06-10", "Bank Holiday"), off("2027-06-11", "Holiday")], { leaveYears: { 2027: { days: 20, bank: 8, carry: 0 } } });
+  const y = app.leaveYear(2027);
+  assert.deepEqual([y.bankLeft, y.holLeftH / 8], [6, 19]);
+  assert.deepEqual(plain(y.rows.map((r) => [r.kind, r.note || ""])), [["bank", "New Year's Day"], ["bank", ""], ["holiday", ""]]);
+});
+test("moving bank holidays from Holiday to Bank Holiday changes no pay, hours or days left", () => {
+  const figures = (type) => {
+    const app = timesheet(plain(timesheet([]).ukBankHolidays(2027)).map((b) => shift(b.date, "09:00", "17:30", { type })), { leaveYears: { 2026: { days: 20, bank: 8, carry: 0 } } });
+    const y = app.leaveYear(2027), s = app.summaryStats();
+    return [y.bankLeft, y.holLeftH, y.toilBalance, y.bank.booked, s.totalHours, s.totalPay];
+  };
+  assert.deepEqual(figures("Bank Holiday"), figures("Holiday"));
+  assert.deepEqual(figures("Bank Holiday"), [0, 160, 0, 8, 64, 960]);
+});
+test("a Bank Holiday with no times follows the same rule as a Holiday", () => {
+  const off = (date) => one(shift(date, "", "", { type: "Bank Holiday" }));
+  assert.deepEqual(off("2023-05-08"), [null, 8, 120, 0]);
+  assert.deepEqual(off("2027-01-01"), [null, null, null, 0]);
+});
+test("Bank Holiday has its own share on the Summary and is read from a spreadsheet", () => {
+  const app = timesheet([shift(today, "09:00", "17:30"), shift(today, "09:00", "17:30", { type: "Bank Holiday" })]);
+  assert.deepEqual([app.summaryStats().breakdown["Bank Holiday"], app.summaryStats().breakdown.Holiday], [0.5, 0]);
+  assert.deepEqual([app.matchType("bank holiday"), app.matchType("Bank Hol")], ["Bank Holiday", "Bank Hol"]);
 });
 test("days used are shown as a total first, then what's upcoming", () => {
   const app = timesheet([]);

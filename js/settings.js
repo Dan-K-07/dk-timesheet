@@ -49,7 +49,7 @@ var TYPE_COLOR_PALETTE = [
   { name: "Brown", hex: "#8a5a3c" }, { name: "Grey", hex: "#7a7468" }
 ];
 // CSS variable name for each type (matches the --t-* variables in styles.css)
-var TYPE_VAR = { "Warehouse": "warehouse", "On Site": "onsite", "Holiday": "holiday", "TOIL": "toil", "Sick": "sick", "Off": "off" };
+var TYPE_VAR = { "Warehouse": "warehouse", "On Site": "onsite", "Holiday": "holiday", "Bank Holiday": "bank", "TOIL": "toil", "Sick": "sick", "Off": "off" };
 var PANEL_LIGHT = "#ffffff", PANEL_DARK = "#232527";
 
 function isHexColor(v) { return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v); }

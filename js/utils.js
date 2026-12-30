@@ -53,11 +53,12 @@ function clockChangeNote(entry) {
   var by = Math.abs(mins) === 60 ? "1 hour" : Math.abs(mins) + " minutes";
   return "Clocks go " + (mins < 0 ? "forward" : "back") + " during this shift, so it's " + by + (mins < 0 ? " less" : " more") + " than the times show.";
 }
-// Dan's rule: a Holiday with no times counts as a paid 8-hour day if it's
-// dated before 2025. From 2025 times are always entered, so none means no pay.
+// Dan's rule: a Holiday (or Bank Holiday) with no times counts as a paid
+// 8-hour day if it's dated before 2025. From 2025 times are always entered, so none means no pay.
 var OLD_HOLIDAY_HOURS = 8, OLD_HOLIDAY_BEFORE = "2025-01-01";
+function isHoliday(entry) { return entry.type === "Holiday" || entry.type === "Bank Holiday"; }
 function isOldBlankHoliday(entry) {
-  return entry.type === "Holiday" && !entry.start && !entry.end && !!entry.date && entry.date < OLD_HOLIDAY_BEFORE;
+  return isHoliday(entry) && !entry.start && !entry.end && !!entry.date && entry.date < OLD_HOLIDAY_BEFORE;
 }
 function computeHoursWorked(entry) {
   if (isOldBlankHoliday(entry)) return OLD_HOLIDAY_HOURS;

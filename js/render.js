@@ -379,9 +379,9 @@ function renderSummary() {
     '</div>';
   }
 
-  var barColors = { "Warehouse": "var(--t-warehouse)", "On Site": "var(--t-onsite)", "Holiday": "var(--t-holiday)", "TOIL": "var(--t-toil)", "Sick": "var(--t-sick)" };
+  var barColors = { "Warehouse": "var(--t-warehouse)", "On Site": "var(--t-onsite)", "Holiday": "var(--t-holiday)", "Bank Holiday": "var(--t-bank)", "TOIL": "var(--t-toil)", "Sick": "var(--t-sick)" };
 
-  var bars = ["Warehouse", "On Site", "Holiday", "TOIL", "Sick"].map(function (t) {
+  var bars = ["Warehouse", "On Site", "Holiday", "Bank Holiday", "TOIL", "Sick"].map(function (t) {
     var pct = Math.round(s.breakdown[t] * 1000) / 10;
     return '<div class="bar-row">' +
       '<span class="bar-tag ' + TYPE_CLASS[t] + '">' + t + '</span>' +

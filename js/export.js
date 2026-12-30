@@ -48,8 +48,8 @@ function exportXLSX() {
     ["Total Hours", "Total Pay", "Avg Hours/Month", "Avg Pay/Month", "Busiest Month"],
     [Number(stats.totalHours.toFixed(2)), Number(stats.totalPay.toFixed(2)), Number(stats.avgHours.toFixed(2)), Number(stats.avgPay.toFixed(2)), stats.busiestKey ? monthLabel(stats.busiestKey) + " (\u00A3" + stats.busiestPay.toFixed(2) + ")" : ""],
     [],
-    ["Warehouse %", "On Site %", "Holiday %", "Sick %"],
-    [Math.round(stats.breakdown["Warehouse"] * 1000) / 10, Math.round(stats.breakdown["On Site"] * 1000) / 10, Math.round(stats.breakdown["Holiday"] * 1000) / 10, Math.round(stats.breakdown["Sick"] * 1000) / 10],
+    ["Warehouse %", "On Site %", "Holiday %", "Bank Holiday %", "Sick %"],
+    [Math.round(stats.breakdown["Warehouse"] * 1000) / 10, Math.round(stats.breakdown["On Site"] * 1000) / 10, Math.round(stats.breakdown["Holiday"] * 1000) / 10, Math.round(stats.breakdown["Bank Holiday"] * 1000) / 10, Math.round(stats.breakdown["Sick"] * 1000) / 10],
     [],
     ["TOIL Banked", "TOIL Taken", "TOIL Balance"]
   ];
