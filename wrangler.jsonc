@@ -1,0 +1,11 @@
+// The standby site on Cloudflare (docs/standby.md). Files only, no code runs there.
+{
+  "name": "dk-standby",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  // Must be in the Cloudflare Access application before this is deployed.
+  "routes": [{ "pattern": "standby.dkevent.co.uk", "custom_domain": true }],
+  // These addresses would skip the Cloudflare sign-in, so keep them off.
+  "workers_dev": false,
+  "preview_urls": false
+}
