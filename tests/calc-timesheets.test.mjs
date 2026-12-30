@@ -370,3 +370,21 @@ test("a new entry starts as today with the last shift's times, break, type and r
   app.state.entries = [];
   assert.deepEqual(plain(app.newEntry()), { date: "2026-12-26", start: "", end: "", breakHrs: "0.5", rate: 12, type: "Warehouse", notes: "", toilHrs: "" });
 });
+
+/* ---- All Data: the Type filter ---- */
+test("All Data shows every ticked type, and everything with none or all ticked", () => {
+  const app = loadApp("timesheets");
+  app.state.sortDir = "asc";
+  app.state.entries = ["Warehouse", "On Site", "Holiday", "", "Warehouse"].map((type, i) =>
+    shift("2026-0" + (i + 1) + "-01", "08:00", "17:00", { id: "e" + i, type }));
+  const shown = (types, month = "") => {
+    app.state.filterTypes = types; app.state.filterMonth = month;
+    return plain(app.filteredEntries().map((e) => e.id));
+  };
+  assert.deepEqual(shown([]), ["e0", "e1", "e2", "e3", "e4"]);
+  assert.deepEqual(shown(["On Site"]), ["e1"]);
+  assert.deepEqual(shown(["Warehouse", "On Site"]), ["e0", "e1", "e4"]);
+  assert.deepEqual(shown(["Warehouse", "On Site"], "2026-05"), ["e4"]);
+  assert.deepEqual(shown(["Sick", "TOIL"]), []);
+  assert.deepEqual(shown(plain(app.TYPES)), ["e0", "e1", "e2", "e3", "e4"]);
+});

@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============ Constants ============ */
-var APP_VERSION = "2.30.0"; // bump this whenever you change the app
+var APP_VERSION = "2.31.0"; // bump this whenever you change the app
 var TYPES = ["Warehouse", "On Site", "Holiday", "TOIL", "Sick", "Off"];
 var TYPE_CLASS = { "Warehouse": "tag-Warehouse", "On Site": "tag-OnSite", "Holiday": "tag-Holiday", "TOIL": "tag-TOIL", "Sick": "tag-Sick", "Off": "tag-Off" };
 var STORAGE_KEY = "dk_timesheet_entries_v1";
@@ -61,7 +61,8 @@ var state = {
   entries: [],
   editingId: null,
   adding: false,
-  filterType: "",
+  filterTypes: [], // All Data: the ticked types; none ticked shows every type
+  typeMenuOpen: false,
   filterMonth: "",
   sortDir: "desc",
   logPage: 0, // All Data: which page of LOG_PAGE_DAYS days is showing (0 = first)
