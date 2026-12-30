@@ -484,6 +484,19 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .dk-theme .month-table .cards td.num { text-align: right; }
 }
 
+/* ---- All Data: the Type filter, a button with a list of tick boxes ---- */
+.type-filter { position: relative; }
+.type-filter-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 130px; height: 100%; text-align: left; cursor: pointer; touch-action: manipulation; }
+.type-filter-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-filter-btn .ico { width: 16px; height: 16px; }
+.type-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 180px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(15,18,35,0.18);
+}
+.type-option { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 10px; border-radius: 8px; font-size: 14px; white-space: nowrap; cursor: pointer; touch-action: manipulation; user-select: none; }
+.type-option:hover { background: var(--panel-2); }
+.type-option input { margin: 0; accent-color: var(--accent); }
+
 /* ---- Buttons used now and then (import, export) ----
    In a row on a computer; behind one button on a phone. */
 .tools { display: contents; }
@@ -514,7 +527,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
   /* All Data: month, type and order on one line */
   .log-filters { flex-wrap: nowrap; }
-  .log-filters select { flex: 1 1 0; min-width: 0; }
+  .log-filters select, .type-filter { flex: 1 1 0; min-width: 0; }
+  .dk-theme .type-filter-btn { width: 100%; min-width: 0; height: 100%; font-size: 16px; }
+  .type-option { min-height: 44px; }
   .log-filters .btn { flex-shrink: 0; min-height: 41px; }
   .settings-option input { margin-top: 0; }
 

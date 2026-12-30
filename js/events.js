@@ -69,8 +69,9 @@ document.addEventListener("click", function (ev) {
 }, true);
 document.addEventListener("change", function (ev) {
   var el = ev.target;
-  if (!el.matches || !el.matches("#filterMonth, #filterType, #expYearSelect") || !formInTheWay()) return;
+  if (!el.matches || !el.matches("#filterMonth, #typeFilter input, #expYearSelect") || !formInTheWay()) return;
   ev.stopPropagation();
+  if (el.type === "checkbox") { el.checked = el.defaultChecked; return; }
   for (var i = 0, at = 0; i < el.options.length; i++) if (el.options[i].defaultSelected) at = i;
   el.selectedIndex = at;
 }, true);
@@ -100,6 +101,26 @@ function setNavOpen(open) {
   if (open) { var on = document.querySelector(".sidebar .nav-link.active"); if (on) on.focus({ preventScroll: true }); } else btn.focus({ preventScroll: true });
 }
 document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && state.navOpen) setNavOpen(false); });
+/* The Type filter on All Data. It stays open while boxes are ticked, and
+   closes on Escape or when you click or tab to anything else. */
+function setTypeMenuOpen(open) {
+  state.typeMenuOpen = open;
+  var btn = document.getElementById("typeFilterBtn"), menu = document.getElementById("typeMenu");
+  if (!btn) return;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  menu.hidden = !open;
+}
+["click", "focusin"].forEach(function (type) {
+  document.addEventListener(type, function (ev) {
+    if (state.typeMenuOpen && !(ev.target.closest && ev.target.closest("#typeFilter"))) setTypeMenuOpen(false);
+  }, true);
+});
+document.addEventListener("keydown", function (ev) {
+  if (ev.key !== "Escape" || !state.typeMenuOpen) return;
+  setTypeMenuOpen(false);
+  var btn = document.getElementById("typeFilterBtn");
+  if (btn) btn.focus({ preventScroll: true });
+});
 
 function attachEvents() {
   bindIf("themeToggle", "click", toggleTheme);
@@ -140,7 +161,16 @@ function attachEvents() {
   bindIf("exportXlsxBtn", "click", function () { withXLSX(exportXLSX); });
   bindIf("sortBtn", "click", function () { state.sortDir = state.sortDir === "asc" ? "desc" : "asc"; state.logPage = 0; render(); });
   bindIf("filterMonth", "change", function (ev) { state.filterMonth = ev.target.value; state.logPage = 0; render(); });
-  bindIf("filterType", "change", function (ev) { state.filterType = ev.target.value; state.logPage = 0; render(); });
+  bindIf("typeFilterBtn", "click", function () { setTypeMenuOpen(!state.typeMenuOpen); });
+  bindIf("typeAll", "change", function () { state.filterTypes = []; state.logPage = 0; render(); });
+  document.querySelectorAll("[data-type-filter]").forEach(function (box) {
+    box.addEventListener("change", function () {
+      var type = box.getAttribute("data-type-filter");
+      state.filterTypes = TYPES.filter(function (t) { return t === type ? box.checked : state.filterTypes.indexOf(t) !== -1; });
+      state.logPage = 0;
+      render();
+    });
+  });
   document.querySelectorAll("[data-log-page]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var fromBottom = !!btn.closest(".log-pager:not(.log-pager-top)");
