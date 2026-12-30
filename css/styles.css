@@ -13,6 +13,8 @@
   --onsite-bg: #F5E4D2;
   --holiday: #33745B;
   --holiday-bg: #DFEFE7;
+  --bank: #0F7280;
+  --bank-bg: #DDF2F5;
   --sick: #A5424B;
   --sick-bg: #F3DEE0;
   --off: #69645A;
@@ -44,6 +46,8 @@
     --onsite-bg: #3B2E15;
     --holiday: #62C6A0;
     --holiday-bg: #1D3A31;
+    --bank: #5CC8D6;
+    --bank-bg: #15343A;
     --sick: #E08A90;
     --sick-bg: #3A2124;
     --off: #9B958A;
@@ -69,6 +73,8 @@
   --onsite-bg: #3B2E15;
   --holiday: #62C6A0;
   --holiday-bg: #1D3A31;
+  --bank: #5CC8D6;
+  --bank-bg: #15343A;
   --sick: #E08A90;
   --sick-bg: #3A2124;
   --off: #9B958A;
@@ -330,6 +336,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   --t-warehouse: var(--warehouse); --t-warehouse-bg: var(--warehouse-bg);
   --t-onsite: var(--onsite); --t-onsite-bg: var(--onsite-bg);
   --t-holiday: var(--holiday); --t-holiday-bg: var(--holiday-bg);
+  --t-bank: var(--bank); --t-bank-bg: var(--bank-bg);
   --t-sick: var(--sick); --t-sick-bg: var(--sick-bg);
   --t-off: var(--off); --t-off-bg: var(--off-bg);
   --t-toil: var(--toil); --t-toil-bg: var(--toil-bg);
@@ -337,6 +344,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .tag-Warehouse { color: var(--t-warehouse); background: var(--t-warehouse-bg); }
 .tag-OnSite { color: var(--t-onsite); background: var(--t-onsite-bg); }
 .tag-Holiday { color: var(--t-holiday); background: var(--t-holiday-bg); }
+.tag-BankHoliday { color: var(--t-bank); background: var(--t-bank-bg); }
 .tag-Sick { color: var(--t-sick); background: var(--t-sick-bg); }
 .tag-Off { color: var(--t-off); background: var(--t-off-bg); }
 .tag-TOIL { color: var(--t-toil); background: var(--t-toil-bg); }

@@ -108,6 +108,7 @@ function downloadImportTemplate() {
     ["07/01/2025", "08:00", "19:00", 0.5, 15, "On Site", "Show build"],
     ["08/01/2025", "08:00", "16:00", 0, 15, "Holiday", "Full day off, paid 8 hours"],
     ["09/01/2025", "09:00", "13:00", 0, 15, "Holiday", "Half day"],
+    ["18/04/2025", "08:00", "16:00", 0, 15, "Bank Holiday", "Good Friday"],
     ["13/01/2025", "", "", "", "", "Sick", ""],
     ["14/01/2025", "", "", "", "", "Off", ""]
   ]);
@@ -126,7 +127,7 @@ function downloadImportTemplate() {
     [],
     ["Good to know"],
     ["Hours, hours worked and pay are worked out by the app - you don't need those columns (they're ignored if there)."],
-    ["A Holiday with no times counts as a paid 8-hour day if it's before 2025: put the rate in too. From 2025, enter the times."],
+    ["A Holiday or Bank Holiday with no times counts as a paid 8-hour day if it's before 2025: put the rate in too. From 2025, enter the times."],
     ["If a date is already logged with different details, you'll see both and choose for each day: Replace, Keep both (e.g. a split day) or Keep existing."],
     ["Rows that match what's already logged are skipped, so importing the same file twice won't make duplicates."],
     ["Only the sheet called \"All Data\" is imported (or the first sheet if there isn't one), so the Example sheet won't be."],

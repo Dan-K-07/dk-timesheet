@@ -4,8 +4,10 @@
 // Holiday years run 1 Jan - 31 Dec. Each year has an allowance of holiday
 // days, bank holidays (on top) and days carried over, kept in
 // state.settings.leaveYears, e.g. { "2026": { days: 20, bank: 8, carry: 0 } }.
-// A Holiday entry on a UK bank holiday date (England & Wales) counts as a
-// bank holiday; any other Holiday entry comes off the holiday days.
+// A Bank Holiday entry comes off the bank holidays, whatever its date. So does
+// a Holiday entry on a UK bank holiday date (England & Wales), which is how
+// they were logged before Bank Holiday was a type (all of 2026, for one). Any
+// other Holiday entry comes off the holiday days.
 // Days are based on your normal working day (Settings, default 8 hrs).
 
 /* ---- UK bank holidays (England & Wales), worked out for any year ---- */
@@ -56,9 +58,9 @@ function bankHolidayOn(iso) {
 
 /* ---- Amounts ---- */
 function leaveDayHours() { return normalDayHours() || 8; }
-// Hours a Holiday entry uses: its hours, or a normal day if no times are entered.
+// Hours a Holiday or Bank Holiday entry uses: its hours, or a normal day if no times are entered.
 function holidayHours(e) {
-  if (e.type !== "Holiday") return 0;
+  if (!isHoliday(e)) return 0;
   var hw = isOldBlankHoliday(e) ? null : computeHoursWorked(e);
   return hw !== null ? Math.max(0, hw) : leaveDayHours();
 }
@@ -125,11 +127,11 @@ function leaveYear(year) {
   entries.forEach(function (e) {
     if (e.date < from || e.date > to) return;
     var future = e.date > today, bh = bankHolidayOn(e.date);
-    if (e.type === "Holiday") {
+    if (isHoliday(e)) {
       var h = holidayHours(e);
-      if (bh) {
+      if (bh || e.type === "Bank Holiday") {
         var d = h / dayH; bankLeft = round2(bankLeft - d); bank[future ? "booked" : "taken"] += d;
-        rows.push({ e: e, kind: "bank", label: "Bank holiday", note: bh.name, amount: daysCell(h, true), future: future, holLeft: holLeft, bankLeft: bankLeft, toilBal: toilBal });
+        rows.push({ e: e, kind: "bank", label: "Bank holiday", note: bh ? bh.name : "", amount: daysCell(h, true), future: future, holLeft: holLeft, bankLeft: bankLeft, toilBal: toilBal });
       } else {
         holLeft -= h; hol[future ? "booked" : "taken"] += h;
         rows.push({ e: e, kind: "holiday", label: "Holiday", amount: daysCell(h, true), future: future, holLeft: holLeft, bankLeft: bankLeft, toilBal: toilBal });
@@ -183,7 +185,7 @@ function renderLeave() {
       '<label class="salary-field">Bank holidays (on top)<input type="number" min="0" step="1" class="field-input" data-leave-allow="bank" value="' + escapeHtml(String(a.bank)) + '"></label>' +
       '<label class="salary-field">Carried over (days)<input type="number" step="0.5" class="field-input" data-leave-allow="carry" value="' + escapeHtml(String(a.carry)) + '"></label>' +
     '</div>' +
-    '<p class="settings-help">Bank holidays are spotted automatically: a <b>Holiday</b> entry on a UK bank holiday (England &amp; Wales) comes off the bank holiday allowance, any other Holiday entry comes off your holiday days.</p>' +
+    '<p class="settings-help">A <b>Bank Holiday</b> entry comes off the bank holiday allowance, and a <b>Holiday</b> entry comes off your holiday days. A Holiday entry dated on a UK bank holiday (England &amp; Wales) still counts as a bank holiday.</p>' +
   '</div>';
 
   // Holiday left + TOIL balance: every day off you can still take (bank holidays are separate).
@@ -201,7 +203,7 @@ function renderLeave() {
 
   var bankRows = L.bankDays.map(function (b) {
     var e = b.entry, status;
-    if (e && e.type === "Holiday") status = '<span class="tag tag-Holiday">' + (b.future ? "Off (upcoming)" : "Off (holiday)") + '</span>';
+    if (e && isHoliday(e)) status = '<span class="tag tag-BankHoliday">' + (b.future ? "Off (upcoming)" : "Off (bank holiday)") + '</span>';
     else if (e && (e.type === "Warehouse" || e.type === "On Site")) status = '<span class="tag ' + TYPE_CLASS[e.type] + '">Worked · ' + e.type + '</span>';
     else if (e && e.type) status = '<span class="tag ' + (TYPE_CLASS[e.type] || "tag-none") + '">' + escapeHtml(e.type) + '</span>';
     else status = '<span class="tag tag-none">' + (b.future ? "Upcoming" : "Not logged") + '</span>';
@@ -209,7 +211,7 @@ function renderLeave() {
   }).join("");
 
   var logRows = L.rows.map(function (r) {
-    var cls = { holiday: "tag-Holiday", bank: "tag-Holiday", "toil-in": "tag-TOIL", "toil-out": "tag-TOIL" }[r.kind];
+    var cls = { holiday: "tag-Holiday", bank: "tag-BankHoliday", "toil-in": "tag-TOIL", "toil-out": "tag-TOIL" }[r.kind];
     return '<tr class="' + (r.future ? "leave-future" : "") + '">' +
       '<td class="mono date-cell c-main">' + fmtDate(r.e.date) + (r.future ? ' <span class="leave-booked">upcoming</span>' : '') + '</td>' +
       '<td class="leave-what c-full"><span class="tag ' + cls + '">' + r.label + '</span>' + ((r.note || r.e.notes) ? '<div class="leave-note" title="' + escapeHtml(r.note || r.e.notes) + '">' + escapeHtml(r.note || r.e.notes) + '</div>' : '') + '</td>' +
@@ -225,11 +227,11 @@ function renderLeave() {
   return toolbar + allowance + stats +
     '<div class="section-title">Holiday &amp; TOIL log <span class="section-sub">' + year + ' · every day off and every hour of TOIL, with what’s left after each</span></div>' +
     '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-table cards"><thead><tr><th>Date</th><th>What</th><th class="num">Used / added</th><th class="num">Holiday left</th><th class="num">Bank hols left</th><th class="num">TOIL balance</th></tr></thead><tbody>' +
-      opening + (logRows || '<tr><td colspan="6" style="text-align:center;color:var(--ink-dim);padding:22px;">No holiday or TOIL in ' + year + ' yet. Log a Holiday or TOIL day in All Data, or bank overtime as TOIL.</td></tr>') +
+      opening + (logRows || '<tr><td colspan="6" style="text-align:center;color:var(--ink-dim);padding:22px;">No holiday or TOIL in ' + year + ' yet. Log a Holiday, Bank Holiday or TOIL day in All Data, or bank overtime as TOIL.</td></tr>') +
     '</tbody></table></div></div>' +
     '<div class="section-title">Bank holidays ' + year + ' <span class="section-sub">England &amp; Wales</span></div>' +
     '<div class="card log-table-wrap"><div class="leave-scroll"><table class="log-table leave-bank-table"><thead><tr><th>Date</th><th>Bank holiday</th><th>You</th></tr></thead><tbody>' + bankRows + '</tbody></table></div></div>' +
-    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Upcoming = a Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
+    '<p class="footnote">' + (toilCarriesOver() ? 'Holiday and bank holidays reset each 1 January; TOIL carries over from year to year' : 'Holiday, bank holidays and TOIL all reset each 1 January') + ' (change this for TOIL in Settings). Half days count as half a day; anything else is shown in hours too. Upcoming = a Holiday, Bank Holiday or TOIL day logged for a date that hasn’t happened yet.</p>';
 }
 
 function attachLeaveEvents() {
