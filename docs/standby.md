@@ -25,11 +25,19 @@ Only one side accepts changes at a time. A single row on the standby (`standby_s
 
 Its keys are in `/etc/dk-data/standby` (root only). `dk-data reload` turns the standby off, so run `dk-data standby` again afterwards.
 
+## The standby site
+`https://standby.dkevent.co.uk` is a free Cloudflare Worker called `dk-standby`, so it stays up when the NUC is down. It's the combined site: timesheet at `/`, jobs at `/jobs/`. Until moving day it's a normal copy of the live apps, using the live Supabase data.
+
+- Cloudflare rebuilds it after each merge to `main`: build command `npm run build:cloudflare`, deploy command `npx wrangler deploy`. Its settings are in `wrangler.jsonc`.
+- It's in the same Access application as the live sites. Its `workers.dev` and preview addresses are switched off because they would skip that sign-in. Keep them off.
+- Google Calendar sync and the Google venue search aren't set up there.
+- On moving day, add the build variable `STANDBY_SWITCH=1`.
+
 ## Practise an outage
 **Before you start**
 1. In Supabase make a new, empty project called **DK Practice**, in the same region as the live one, on the free plan. Turn off **Allow new users to sign up** (Authentication → Sign In / Providers).
 2. From that project, have ready: the **Session pooler** connection string (Connect button), its database password, a **secret key** and the **publishable key** (Settings → API Keys). Never paste them in chat.
-3. In Cloudflare, add `standby-trial.dkevent.co.uk` to the Access application **Timesheets & Jobs** first. Then add a tunnel route: `standby-trial` on `dkevent.co.uk`, HTTP, `127.0.0.1:8303`. Move it above the catch-all.
+3. The Cloudflare part is done (2026-12-30). To redo it: add `standby-trial.dkevent.co.uk` to the Access application **timesheets** first. Then add a tunnel route: `standby-trial` on `dkevent.co.uk`, HTTP, `127.0.0.1:8303`. Move it above the catch-all.
 4. On the NUC, update the tool and set up the standby:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/Dan-K-07/dk-timesheet/main/scripts/nuc-data/install.sh -o /tmp/nuc-data.sh && bash /tmp/nuc-data.sh && dk-data standby

@@ -3,6 +3,8 @@
 // Those two need the env vars TIMESHEETS_URL and JOBS_URL (full https:// URLs).
 //   npm run build:netlify
 // is the combined standby site (timesheet at /, jobs at /jobs/), app files only.
+//   npm run build:cloudflare
+// is the same site for Cloudflare (wrangler.jsonc), plus the _headers file it needs.
 // No packages needed: it only copies files and writes js/site-config.js.
 import { cpSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -11,9 +13,10 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
-const section = process.argv[2];
+const host = process.argv[2];
+const section = host === "cloudflare" ? "netlify" : host;   // the same combined site
 if (!["timesheets", "jobs", "netlify"].includes(section)) {
-  console.error("Usage: node scripts/build.mjs timesheets|jobs|netlify");
+  console.error("Usage: node scripts/build.mjs timesheets|jobs|netlify|cloudflare");
   process.exit(1);
 }
 const clean = (v) => String(v || "").trim().replace(/\/+$/, "");
@@ -126,4 +129,12 @@ for (const [app, dir] of section === "netlify" ? [["timesheets", ""], ["jobs", "
   const offline = { app, build: createHash("sha256").update(html + JSON.stringify(files)).digest("hex").slice(0, 12), files, later: LATER[app] };
   writeFileSync(join(folder, "sw.js"), "/* Made by scripts/build.mjs - do not edit in dist/. */\nvar OFFLINE = " + JSON.stringify(offline) + ";\n" + readFileSync(join(root, "scripts", "offline-worker.js"), "utf8"));
 }
-console.log("Built " + section + " into dist/" + (section === "netlify" ? "" : " (timesheets: " + timesheetsUrl + ", jobs: " + jobsUrl + ")"));
+
+// Cloudflare reads its headers from this file. They come from the NUC's own list, so the two can't differ.
+if (host === "cloudflare") {
+  const headers = [...readFileSync(join(root, "nginx", "security-headers.conf"), "utf8").matchAll(/^add_header (\S+) "([^"]+)" always;/gm)];
+  if (!headers.some(([, name]) => name === "Content-Security-Policy")) throw new Error("No security headers found in nginx/security-headers.conf");
+  writeFileSync(join(dist, "_headers"), "/*\n" + headers.map(([, name, value]) => "  " + name + ": " + value + "\n").join("") +
+    "/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n");
+}
+console.log("Built " + host + " into dist/" + (section === "netlify" ? "" : " (timesheets: " + timesheetsUrl + ", jobs: " + jobsUrl + ")"));

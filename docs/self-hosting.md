@@ -47,6 +47,9 @@ Authentication → URL Configuration. Site URL: `https://timesheets.dkevent.co.u
 - `https://jobs.dkevent.co.uk/**`
 - the Netlify URL (while it's the standby)
 
+## Standby sites
+The new standby is on Cloudflare, at `https://standby.dkevent.co.uk`: see [standby.md](standby.md). Netlify still runs too, but stops updating when its monthly credits run out.
+
 ## Netlify standby
 `netlify.toml` runs `npm run build:netlify`, which puts only the app files in `dist/`: timesheet at `/`, jobs at `/jobs/`. Docs, tests and backup files aren't published. The blank `js/site-config.js` files in the repo keep the old relative links.
 
@@ -78,7 +81,7 @@ Both Coolify resources build with the repo's `Dockerfile` (like Sky Spark): Node
 - Health check: HTTP GET `http://localhost:80/healthz`, expect 200 and `ok`.
 
 ## Protective settings
-Both hosts send the same security headers: `nginx/security-headers.conf` (NUC) and `netlify.toml` (Netlify). The `Content-Security-Policy` line lists every outside address the apps may use. **A new outside service won't work until it's added in both files.** Scripts written inside a page are blocked, so keep them in `.js` files. Receipt files can only be copied in from Supabase; an imported expense that links elsewhere keeps its link.
+Every host sends the same security headers: `nginx/security-headers.conf` (NUC, and Cloudflare's are made from it) and `netlify.toml` (Netlify). The `Content-Security-Policy` line lists every outside address the apps may use. **A new outside service won't work until it's added in both files.** Scripts written inside a page are blocked, so keep them in `.js` files. Receipt files can only be copied in from Supabase; an imported expense that links elsewhere keeps its link.
 
 The login library and the Excel tool are kept in `js/vendor/` (see the README there).
 

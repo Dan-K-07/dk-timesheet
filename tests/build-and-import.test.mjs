@@ -93,6 +93,24 @@ test("the NUC and Netlify send the same security headers", () => {
   assert.deepEqual(netlify, nuc);
 });
 
+test("the Cloudflare standby is the same site, with the NUC's security headers and only its own address", () => {
+  const files = () => readdirSync(join(root, "dist"), { recursive: true }).filter((f) => f !== "_headers").sort();
+  execFileSync(process.execPath, [join(root, "scripts/build.mjs"), "netlify"]);
+  const netlify = files();
+  execFileSync(process.execPath, [join(root, "scripts/build.mjs"), "cloudflare"]);
+  assert.deepEqual(files(), netlify);
+  const sent = readFileSync(join(root, "dist/_headers"), "utf8");
+  const nuc = [...read("nginx/security-headers.conf").matchAll(/^add_header (\S+) "([^"]+)" always;/gm)].map((m) => "  " + m[1] + ": " + m[2]);
+  assert.equal(nuc.length, 4);
+  assert.deepEqual(sent.split("/fonts/*")[0].trimEnd().split("\n"), ["/*", ...nuc]);
+  assert.ok(sent.split("\n").every((l) => l.length < 2000), "Cloudflare ignores longer lines");
+  // Its workers.dev and preview addresses would skip the Cloudflare sign-in.
+  const settings = JSON.parse(read("wrangler.jsonc").replace(/^\s*\/\/.*$/gm, ""));
+  assert.equal(settings.workers_dev, false);
+  assert.equal(settings.preview_urls, false);
+  assert.deepEqual(settings.routes, [{ pattern: "standby.dkevent.co.uk", custom_domain: true }]);
+});
+
 // Moving the data to the NUC (docs/nuc-data.md).
 const key = (role) => ["{}", JSON.stringify({ role })].map((s) => Buffer.from(s).toString("base64url")).join(".") + ".x";
 function build(section, env) {
