@@ -302,5 +302,7 @@ function toggleSelected(id) {
   if (state.selectedIds[id]) delete state.selectedIds[id];
   else state.selectedIds[id] = true;
 }
-function selectedCount() { return Object.keys(state.selectedIds).length; }
+// The ticked entries that match All Data's filters, on any page. Ticked ones a
+// filter hides are left out, so Edit and Delete selected can't touch them.
+function selectedShownIds() { return filteredEntries().map(function (e) { return e.id; }).filter(isSelected); }
 function clearSelection() { state.selectedIds = {}; }
