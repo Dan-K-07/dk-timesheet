@@ -414,3 +414,15 @@ test("All Data shows every ticked type, and everything with none or all ticked",
   assert.deepEqual(shown(["Sick", "TOIL"]), []);
   assert.deepEqual(shown(plain(app.TYPES)), ["e0", "e1", "e2", "e3", "e4"]);
 });
+
+test("ticked entries hidden by a filter are left out of Edit and Delete selected", () => {
+  const app = loadApp("timesheets");
+  app.state.sortDir = "asc";
+  app.state.entries = ["Warehouse", "On Site", "Warehouse"].map((type, i) => shift("2026-0" + (i + 1) + "-01", "08:00", "17:00", { id: "e" + i, type }));
+  app.state.selectedIds = { e0: true, e1: true };
+  assert.deepEqual(plain(app.selectedShownIds()), ["e0", "e1"]);
+  app.state.filterTypes = ["Warehouse"];
+  assert.deepEqual(plain(app.selectedShownIds()), ["e0"]);
+  app.state.filterMonth = "2026-03";
+  assert.deepEqual(plain(app.selectedShownIds()), []);
+});

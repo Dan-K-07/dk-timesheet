@@ -506,7 +506,7 @@ function renderLog() {
 
   var pages = logPages(entries);
   var pageEntries = logPageEntries();
-  var selCount = entries.filter(function (e) { return isSelected(e.id); }).length;
+  var selCount = selectedShownIds().length;
   var pageSel = pageEntries.filter(function (e) { return isSelected(e.id); }).length;
   var allSelected = pageEntries.length > 0 && pageSel === pageEntries.length;
   var bulkBar = selCount > 0 ? renderBulkBar(selCount) : "";

@@ -1,7 +1,7 @@
 "use strict";
 
 /* ============ Constants ============ */
-var APP_VERSION = "2.32.0"; // bump this whenever you change the app
+var APP_VERSION = "2.32.1"; // bump this whenever you change the app
 var TYPES = ["Warehouse", "On Site", "Holiday", "Bank Holiday", "TOIL", "Sick", "Off"];
 var TYPE_CLASS = { "Warehouse": "tag-Warehouse", "On Site": "tag-OnSite", "Holiday": "tag-Holiday", "Bank Holiday": "tag-BankHoliday", "TOIL": "tag-TOIL", "Sick": "tag-Sick", "Off": "tag-Off" };
 var STORAGE_KEY = "dk_timesheet_entries_v1";

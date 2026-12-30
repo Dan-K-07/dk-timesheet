@@ -247,7 +247,7 @@ function attachEvents() {
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () { openCopy(btn.getAttribute("data-copy")); });
   });
-  bindIf("bulkCopy", "click", function () { var ids = Object.keys(state.selectedIds); if (ids.length === 1) openCopy(ids[0]); });
+  bindIf("bulkCopy", "click", function () { var ids = selectedShownIds(); if (ids.length === 1) openCopy(ids[0]); });
   attachCopyEvents();
 
   document.querySelectorAll("[data-delete]").forEach(function (btn) {
@@ -277,10 +277,10 @@ function attachEvents() {
   });
   bindIf("bulkClear", "click", function () { clearSelection(); render(); });
   bindIf("bulkDelete", "click", function () {
-    var ids = Object.keys(state.selectedIds);
+    var ids = selectedShownIds();
     if (!ids.length) return;
     if (!confirm("Delete " + ids.length + " selected entr" + (ids.length === 1 ? "y" : "ies") + "? This can't be undone.")) return;
-    state.entries = state.entries.filter(function (e) { return !state.selectedIds[e.id]; });
+    state.entries = state.entries.filter(function (e) { return ids.indexOf(e.id) === -1; });
     clearSelection();
     save();
     render();
@@ -342,7 +342,7 @@ function attachEvents() {
     });
   });
   bindIf("bulkApplyFields", "click", function () {
-    var ids = Object.keys(state.selectedIds);
+    var ids = selectedShownIds();
     if (!ids.length) return;
 
     var fieldMap = [
